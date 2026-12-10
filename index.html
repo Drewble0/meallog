@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>MealLog</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MealLog">
+<meta name="theme-color" content="#f2f2f7">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2334c759'/><text x='50' y='68' font-size='52' text-anchor='middle'>🥗</text></svg>">
+<link rel="preconnect" href="https://rsms.me/">
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<style>
+:root{
+  --bg:#f2f2f7; --card:#ffffff; --label:#1c1c1e; --secondary:#6c6c70;
+  --green:#34c759; --orange:#ff9500; --blue:#007aff; --red:#ff3b30; --purple:#af52de;
+  --sep:rgba(60,60,67,.12); --fill:#e9e9ec;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#000; --card:#1c1c1e; --label:#fff; --secondary:#98989f; --sep:rgba(84,84,88,.5); --fill:#2c2c2e;}
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;font-feature-settings:'cv02','cv03','cv04'}
+body{background:var(--bg);color:var(--label);min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+.header{position:sticky;top:0;z-index:10;background:var(--bg);padding:max(12px,env(safe-area-inset-top)) 16px 10px;border-bottom:.5px solid var(--sep)}
+.title{font-size:34px;font-weight:700;letter-spacing:-.5px}
+.datenav{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.datenav button{border:none;background:var(--fill);color:var(--blue);font-family:inherit;font-size:15px;font-weight:600;border-radius:10px;padding:6px 14px}
+.datenav .d{font-size:15px;font-weight:600;color:var(--secondary)}
+main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
+.ring-card{background:var(--card);border-radius:16px;padding:18px;display:flex;align-items:center;gap:18px;margin-bottom:14px}
+.ring{position:relative;width:96px;height:96px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .c b{font-size:20px;font-weight:700}
+.ring .c span{font-size:10px;color:var(--secondary);font-weight:500}
+.macros{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.macro{text-align:center}
+.macro b{display:block;font-size:17px;font-weight:700}
+.macro span{font-size:11px;color:var(--secondary);font-weight:500}
+.meal{background:var(--card);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.meal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
+.meal-head h2{font-size:17px;font-weight:700}
+.meal-head .kcal{font-size:14px;color:var(--secondary);font-weight:600}
+.meal-head .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:8px}
+.item{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:.5px solid var(--sep)}
+.item .name{font-size:15px;font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .sub{font-size:12px;color:var(--secondary)}
+.item .right{display:flex;align-items:center;gap:10px}
+.item .kcal{font-size:15px;font-weight:600}
+.item .del{border:none;background:none;color:var(--red);font-size:18px;padding:4px 6px}
+.add-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 32px);margin:8px 16px 14px;padding:10px;border:none;border-radius:12px;background:var(--fill);color:var(--blue);font-family:inherit;font-size:15px;font-weight:600}
+.empty{padding:4px 16px 10px;font-size:13px;color:var(--secondary)}
+.fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--green);color:#fff;border:none;border-radius:28px;padding:14px 28px;font-family:inherit;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(52,199,89,.4);z-index:20}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;z-index:60;display:none;max-height:92vh;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.show,.overlay.show{display:flex}
+.overlay.show{display:block}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--sep);margin:10px auto 4px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 12px}
+.sheet-head h3{font-size:17px;font-weight:700}
+.sheet-head button{border:none;background:none;color:var(--blue);font-family:inherit;font-size:16px;font-weight:600}
+.seg{display:flex;background:var(--fill);border-radius:10px;margin:0 16px 12px;padding:2px}
+.seg button{flex:1;border:none;background:none;border-radius:8px;padding:7px;font-family:inherit;font-size:14px;font-weight:600;color:var(--label)}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.panel{display:none;overflow-y:auto;padding:0 16px 20px}
+.panel.on{display:block}
+.searchbar{width:100%;background:var(--fill);border:none;border-radius:12px;padding:11px 14px;font-family:inherit;font-size:16px;color:var(--label);margin-bottom:12px}
+.searchbar:focus{outline:none}
+.result{display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:.5px solid var(--sep);gap:10px}
+.result .n{font-size:15px;font-weight:500}
+.result .s{font-size:12px;color:var(--secondary)}
+.result button{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:8px;padding:6px 14px;font-family:inherit;font-size:14px;font-weight:600}
+.cam-wrap{position:relative;width:100%;aspect-ratio:1/1;background:#000;border-radius:14px;overflow:hidden;margin-bottom:12px}
+.cam-wrap video{width:100%;height:100%;object-fit:cover}
+.reticle{position:absolute;left:10%;right:10%;top:35%;bottom:35%;border:2.5px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+.scanmsg{text-align:center;font-size:14px;color:var(--secondary);padding:4px 0 8px}
+.form label{display:block;font-size:13px;font-weight:600;color:var(--secondary);margin:12px 0 5px}
+.form input{width:100%;background:var(--fill);border:none;border-radius:12px;padding:11px 14px;font-family:inherit;font-size:16px;color:var(--label)}
+.form input:focus{outline:none}
+.form .row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.big-btn{width:100%;margin-top:16px;border:none;border-radius:12px;background:var(--green);color:#fff;padding:13px;font-family:inherit;font-size:16px;font-weight:700}
+.hint{font-size:12px;color:var(--secondary);text-align:center;padding-top:10px;line-height:1.5}
+.portion-row{display:flex;align-items:center;gap:10px;justify-content:center;padding:6px 0 2px}
+.portion-row button{width:38px;height:38px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:20px;font-weight:600}
+.portion-row b{font-size:17px;min-width:56px;text-align:center}
+.food-preview{background:var(--fill);border-radius:12px;padding:12px 14px;margin-bottom:6px}
+.food-preview .n{font-size:15px;font-weight:600}
+.food-preview .s{font-size:12px;color:var(--secondary);margin-top:2px}
+.toast{position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--card);color:var(--label);border-radius:12px;padding:10px 18px;font-size:14px;font-weight:600;box-shadow:0 4px 20px rgba(0,0,0,.2);z-index:99;display:none}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="title">MealLog</div>
+  <div class="datenav">
+    <button id="prevDay">‹ Prev</button>
+    <span class="d" id="dateLabel"></span>
+    <button id="nextDay">Next ›</button>
+  </div>
+</div>
+<main>
+  <div class="ring-card">
+    <div class="ring">
+      <svg width="96" height="96">
+        <circle cx="48" cy="48" r="41" fill="none" stroke="var(--fill)" stroke-width="9"/>
+        <circle id="ringArc" cx="48" cy="48" r="41" fill="none" stroke="var(--green)" stroke-width="9" stroke-linecap="round" stroke-dasharray="257.6" stroke-dashoffset="257.6"/>
+      </svg>
+      <div class="c"><b id="ringKcal">0</b><span id="ringGoal">/ 2000 kcal</span></div>
+    </div>
+    <div class="macros">
+      <div class="macro"><b id="mProtein">0g</b><span>Protein</span></div>
+      <div class="macro"><b id="mCarbs">0g</b><span>Carbs</span></div>
+      <div class="macro"><b id="mFat">0g</b><span>Fat</span></div>
+    </div>
+  </div>
+  <div id="meals"></div>
+</main>
+<button class="fab" id="fabAdd">＋ Add Food</button>
+
+<div class="overlay" id="overlay"></div>
+
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="sheet-head"><h3 id="sheetTitle">Add Food</h3><button id="sheetClose">Done</button></div>
+  <div class="seg" id="modeSeg">
+    <button data-mode="scan" class="on">Scan</button>
+    <button data-mode="search">Search</button>
+    <button data-mode="manual">Manual</button>
+  </div>
+
+  <div class="panel on" id="panel-scan">
+    <div class="cam-wrap"><video id="cam" playsinline muted></video><div class="reticle"></div></div>
+    <div class="scanmsg" id="scanMsg">Point at a barcode…</div>
+    <button class="big-btn" id="startScan" style="display:none">Start Camera</button>
+    <div class="hint">Scanning uses your camera locally. Product data comes from the free, open Open Food Facts database.</div>
+  </div>
+
+  <div class="panel" id="panel-search">
+    <input class="searchbar" id="searchInput" placeholder="Search foods (e.g. greek yogurt)" autocomplete="off">
+    <div id="searchResults"><div class="hint">Type to search millions of foods, brands and restaurant items.</div></div>
+  </div>
+
+  <div class="panel" id="panel-manual">
+    <div class="form">
+      <label>Food name</label><input id="fName" placeholder="e.g. Chicken burrito">
+      <label>Calories (kcal)</label><input id="fKcal" type="number" inputmode="decimal" placeholder="0">
+      <div class="row">
+        <div><label>Protein (g)</label><input id="fPro" type="number" inputmode="decimal" placeholder="0"></div>
+        <div><label>Carbs (g)</label><input id="fCarb" type="number" inputmode="decimal" placeholder="0"></div>
+        <div><label>Fat (g)</label><input id="fFat" type="number" inputmode="decimal" placeholder="0"></div>
+      </div>
+      <button class="big-btn" id="manualSave">Add to Log</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-portion">
+    <div class="food-preview"><div class="n" id="pName"></div><div class="s" id="pInfo"></div></div>
+    <div class="portion-row">
+      <button id="pMinus">−</button><b id="pQty">1.0×</b><button id="pPlus">＋</button>
+    </div>
+    <div class="scanmsg" id="pPer">per serving</div>
+    <button class="big-btn" id="portionSave">Add to <span id="portionMealName"></span></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const OFF='https://world.openfoodfacts.org';
+const MEALS=[
+ {id:'breakfast',name:'Breakfast',color:'#ff9500'},
+ {id:'lunch',name:'Lunch',color:'#007aff'},
+ {id:'snack',name:'Snack',color:'#af52de'},
+ {id:'dinner',name:'Dinner',color:'#34c759'}
+];
+const KEY='meallog.v1';
+let db=JSON.parse(localStorage.getItem(KEY)||'{}');
+if(!db.goal) db.goal=2000;
+let curDate=todayKey();
+let curMeal='breakfast';
+let pending=null, qty=1, scanning=false, stream=null;
+
+function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));}
+function day(){if(!db.days)db.days={};if(!db.days[curDate])db.days[curDate]={};return db.days[curDate];}
+function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',1800);}
+function nut(n){ // normalize Open Food Facts nutrients per 100g
+  n=n||{};return{kcal:Math.round(n['energy-kcal_100g']??(n.energy_100g?n.energy_100g/4.184:0)),
+  pro:Math.round(n.proteins_100g||0),carb:Math.round(n.carbohydrates_100g||0),fat:Math.round(n.fat_100g||0)};}
+
+function render(){
+  const d=new Date(curDate+'T12:00:00');
+  document.getElementById('dateLabel').textContent = curDate===todayKey() ? 'Today'
+    : d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  const dd=day(); let tk=0,pro=0,carb=0,fat=0;
+  const box=document.getElementById('meals'); box.innerHTML='';
+  MEALS.forEach(m=>{
+    const items=(dd[m.id]||[]);
+    let mk=0; items.forEach(it=>{mk+=it.kcal*it.qty;pro+=it.pro*it.qty;carb+=it.carb*it.qty;fat+=it.fat*it.qty;});
+    tk+=mk;
+    const el=document.createElement('div');el.className='meal';
+    el.innerHTML=`<div class="meal-head"><h2><span class="dot" style="background:${m.color}"></span>${m.name}</h2><span class="kcal">${Math.round(mk)} kcal</span></div>`
+      +(items.length?items.map((it,i)=>`<div class="item"><div class="name">${esc(it.name)}${it.qty!==1?` <span class="sub">×${it.qty}</span>`:''}</div><div class="right"><span class="kcal">${Math.round(it.kcal*it.qty)}</span><button class="del" data-m="${m.id}" data-i="${i}">✕</button></div></div>`).join('')
+      :`<div class="empty">Nothing logged</div>`)
+      +`<button class="add-btn" data-m="${m.id}">＋ Add</button>`;
+    box.appendChild(el);
+  });
+  box.querySelectorAll('.add-btn').forEach(b=>b.onclick=()=>openSheet(b.dataset.m));
+  box.querySelectorAll('.del').forEach(b=>b.onclick=()=>{day()[b.dataset.m].splice(+b.dataset.i,1);save();render();});
+  const pct=Math.min(tk/db.goal,1), C=257.6;
+  const arc=document.getElementById('ringArc');
+  arc.setAttribute('stroke-dashoffset',C*(1-pct));
+  arc.setAttribute('stroke', tk>db.goal?'var(--red)':'var(--green)');
+  document.getElementById('ringKcal').textContent=Math.round(tk);
+  document.getElementById('ringGoal').textContent='/ '+db.goal+' kcal';
+  document.getElementById('mProtein').textContent=Math.round(pro)+'g';
+  document.getElementById('mCarbs').textContent=Math.round(carb)+'g';
+  document.getElementById('mFat').textContent=Math.round(fat)+'g';
+}
+
+// ---- date nav
+document.getElementById('prevDay').onclick=()=>{shift(-1)};
+document.getElementById('nextDay').onclick=()=>{shift(1)};
+function shift(n){const d=new Date(curDate+'T12:00:00');d.setDate(d.getDate()+n);curDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');render();}
+
+// ---- sheet & modes
+const sheet=document.getElementById('sheet'),overlay=document.getElementById('overlay');
+document.getElementById('fabAdd').onclick=()=>openSheet('breakfast');
+function openSheet(m){curMeal=m;pending=null;qty=1;
+  document.getElementById('sheetTitle').textContent='Add to '+MEALS.find(x=>x.id===m).name;
+  document.getElementById('portionMealName').textContent=MEALS.find(x=>x.id===m).name;
+  setMode('scan');stopCam();document.getElementById('startScan').style.display='block';
+  sheet.classList.add('show');overlay.classList.add('show');}
+function closeSheet(){sheet.classList.remove('show');overlay.classList.remove('show');stopCam();showPanel('scan');}
+overlay.onclick=closed=>{ if(pending){showSeg();return;} closeSheet();};
+document.getElementById('sheetClose').onclick=closeSheet;
+function showSeg(){document.getElementById('modeSeg').style.display='flex';}
+function hideSeg(){document.getElementById('modeSeg').style.display='none';}
+function showPanel(id){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));document.getElementById('panel-'+id).classList.add('on');}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  stopCam();showPanel(b.dataset.mode);
+  if(b.dataset.mode==='scan'){document.getElementById('startScan').style.display='block';}
+  if(b.dataset.mode==='search')document.getElementById('searchInput').focus();
+});
+
+// ---- barcode scanning (BarcodeDetector with ZXing fallback)
+async function startScan(){
+  if(scanning)return;
+  const video=document.getElementById('cam');
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}}); }
+  catch(e){document.getElementById('scanMsg').textContent='Camera unavailable. Try over HTTPS, or use Search instead.';return;}
+  video.srcObject=stream;await video.play();
+  document.getElementById('startScan').style.display='none';
+  document.getElementById('scanMsg').textContent='Point at a barcode…';
+  scanning=true;
+  if('BarcodeDetector' in window){
+    try{
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+      const loop=async()=>{ if(!scanning)return;
+        try{const codes=await det.detect(video);if(codes.length){onCode(codes[0].rawValue);return;}}catch(e){}
+        setTimeout(loop,300);};
+      loop();return;
+    }catch(e){}
+  }
+  if(window.ZXing&&window.ZXing.BrowserMultiFormatReader){
+    const reader=new window.ZXing.BrowserMultiFormatReader();
+    try{ await reader.decodeFromVideoElementContinuous(video,r=>{if(r&&scanning)onCode(r.getText());});return; }catch(e){}
+  }
+  document.getElementById('scanMsg').textContent='Scanner not supported in this browser — please use Search.';
+}
+function stopCam(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
+document.getElementById('startScan').onclick=startScan;
+let lastCode='',lastAt=0;
+async function onCode(code){
+  const now=Date.now(); if(code===lastCode&&now-lastAt<3000)return; lastCode=code;lastAt=now;
+  stopCam();document.getElementById('scanMsg').textContent='Looking up '+code+'…';
+  try{
+    const r=await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json`);
+    const j=await r.json();
+    if(j.status!==1){toast('Product not found — try Search or Manual');showSeg();showPanel('search');return;}
+    const p=j.product;
+    addFood({name:p.product_name||p.generic_name||'Unnamed product',brand:p.brands||'',...nut(p.nutriments),src:'scan'});
+  }catch(e){toast('Lookup failed — check connection');showSeg();showPanel('search');}
+}
+
+// ---- search
+let sTimer;
+document.getElementById('searchInput').oninput=e=>{
+  clearTimeout(sTimer);const q=e.target.value.trim();
+  if(q.length<2){document.getElementById('searchResults').innerHTML='<div class="hint">Type to search millions of foods.</div>';return;}
+  sTimer=setTimeout(async()=>{
+    document.getElementById('searchResults').innerHTML='<div class="hint">Searching…</div>';
+    try{
+      const u=`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=product_name,brands,nutriments,code`;
+      const r=await fetch(u);const j=await r.json();
+      const items=(j.products||[]).filter(p=>p.product_name);
+      if(!items.length){document.getElementById('searchResults').innerHTML='<div class="hint">No results.</div>';return;}
+      document.getElementById('searchResults').innerHTML=items.map((p,i)=>{
+        const n=nut(p.nutriments);
+        return `<div class="result"><div><div class="n">${esc(p.product_name)}</div><div class="s">${esc(p.brands||'')} · ${n.kcal} kcal · P${n.pro} C${n.carb} F${n.fat} /100g</div></div><button data-i="${i}">Add</button></div>`;
+      }).join('');
+      document.querySelectorAll('#searchResults button').forEach(b=>b.onclick=()=>{
+        const p=items[+b.dataset.i];
+        addFood({name:p.product_name,brand:p.brands||'',...nut(p.nutriments)});
+      });
+    }catch(e){document.getElementById('searchResults').innerHTML='<div class="hint">Search failed — check connection.</div>';}
+  },400);
+};
+
+// ---- portion sheet
+function addFood(f){
+  pending=f;qty=1;stopCam();hideSeg();showPanel('portion');
+  document.getElementById('pName').textContent=f.name;
+  document.getElementById('pInfo').textContent=(f.brand?f.brand+' · ':'')+f.kcal+' kcal · P '+f.pro+'g · C '+f.carb+'g · F '+f.fat+'g per 100 g';
+  updQty();
+}
+function updQty(){document.getElementById('pQty').textContent=qty.toFixed(1)+'×';
+  document.getElementById('pPer').textContent=Math.round(pending.kcal*qty)+' kcal · P '+Math.round(pending.pro*qty)+'g · C '+Math.round(pending.carb*qty)+'g · F '+Math.round(pending.fat*qty)+'g';}
+document.getElementById('pMinus').onclick=()=>{qty=Math.max(0.1,Math.round((qty-0.5)*10)/10);updQty();};
+document.getElementById('pPlus').onclick=()=>{qty=Math.round((qty+0.5)*10)/10;updQty();};
+document.getElementById('portionSave').onclick=()=>{
+  const d=day();if(!d[curMeal])d[curMeal]=[];
+  d[curMeal].push({name:pending.name,kcal:pending.kcal,pro:pending.pro,carb:pending.carb,fat:pending.fat,qty});
+  save();render();closeSheet();showSeg();toast('Added to '+MEALS.find(m=>m.id===curMeal).name);
+};
+
+// ---- manual
+document.getElementById('manualSave').onclick=()=>{
+  const name=document.getElementById('fName').value.trim();
+  const kcal=+document.getElementById('fKcal').value||0;
+  if(!name||!kcal){toast('Enter a name and calories');return;}
+  const d=day();if(!d[curMeal])d[curMeal]=[];
+  d[curMeal].push({name,kcal,pro:+document.getElementById('fPro').value||0,carb:+document.getElementById('fCarb').value||0,fat:+document.getElementById('fFat').value||0,qty:1});
+  save();render();closeSheet();showSeg();
+  ['fName','fKcal','fPro','fCarb','fFat'].forEach(id=>document.getElementById(id).value='');
+  toast('Added to '+MEALS.find(m=>m.id===curMeal).name);
+};
+
+// goal: long-press the ring to edit
+document.querySelector('.ring').addEventListener('contextmenu',e=>{e.preventDefault();setGoal();});
+document.querySelector('.ring').addEventListener('touchend',()=>{document.querySelector('.ring')._t=setTimeout(setGoal,800);});
+document.querySelector('.ring').addEventListener('touchstart',()=>clearTimeout(document.querySelector('.ring')._t));
+function setGoal(){const g=prompt('Daily calorie goal:',db.goal);if(g&&+g>0){db.goal=Math.round(+g);save();render();}}
+
+// ZXing fallback library
+const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.20.0';document.head.appendChild(s);
+render();
+</script>
+</body>
+</html>

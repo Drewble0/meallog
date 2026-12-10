@@ -7,18 +7,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MealLog">
-<meta name="theme-color" content="#f2f2f7">
-<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2334c759'/><text x='50' y='68' font-size='52' text-anchor='middle'>🥗</text></svg>">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233d6b52'/><text x='50' y='68' font-size='52' text-anchor='middle'>🥗</text></svg>">
 <link rel="preconnect" href="https://rsms.me/">
 <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <style>
 :root{
-  --bg:#f2f2f7; --card:#ffffff; --label:#1c1c1e; --secondary:#6c6c70;
-  --green:#34c759; --orange:#ff9500; --blue:#007aff; --red:#ff3b30; --purple:#af52de;
-  --sep:rgba(60,60,67,.12); --fill:#e9e9ec;
+  --bg:#f6f1e7; --card:#fffdf8; --label:#2b3a31; --secondary:#7d7a6f;
+  --green:#3d6b52; --orange:#e07a3f; --blue:#4a7a8c; --red:#c05643; --purple:#8a6fa8;
+  --sep:rgba(59,58,50,.14); --fill:#ece5d4;
 }
 @media (prefers-color-scheme: dark){
-  :root{--bg:#000; --card:#1c1c1e; --label:#fff; --secondary:#98989f; --sep:rgba(84,84,88,.5); --fill:#2c2c2e;}
+  :root{--bg:#1e211c; --card:#292d26; --label:#f2efe6; --secondary:#a6a396; --sep:rgba(130,128,115,.3); --fill:#373b32;}
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;font-feature-settings:'cv02','cv03','cv04'}
@@ -52,7 +52,7 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
 .item .del{border:none;background:none;color:var(--red);font-size:18px;padding:4px 6px}
 .add-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 32px);margin:8px 16px 14px;padding:10px;border:none;border-radius:12px;background:var(--fill);color:var(--blue);font-family:inherit;font-size:15px;font-weight:600}
 .empty{padding:4px 16px 10px;font-size:13px;color:var(--secondary)}
-.fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--green);color:#fff;border:none;border-radius:28px;padding:14px 28px;font-family:inherit;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(52,199,89,.4);z-index:20}
+.fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--green);color:#fff;border:none;border-radius:28px;padding:14px 28px;font-family:inherit;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(61,107,82,.35);z-index:20}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;z-index:60;display:none;max-height:92vh;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
 .sheet.show,.overlay.show{display:flex}
@@ -170,10 +170,10 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
 <script>
 const OFF='https://world.openfoodfacts.org';
 const MEALS=[
- {id:'breakfast',name:'Breakfast',color:'#ff9500'},
- {id:'lunch',name:'Lunch',color:'#007aff'},
- {id:'snack',name:'Snack',color:'#af52de'},
- {id:'dinner',name:'Dinner',color:'#34c759'}
+ {id:'breakfast',name:'Breakfast',color:'#e0a33f'},
+ {id:'lunch',name:'Lunch',color:'#4a7a8c'},
+ {id:'snack',name:'Snack',color:'#8a6fa8'},
+ {id:'dinner',name:'Dinner',color:'#3d6b52'}
 ];
 const KEY='meallog.v1';
 let db=JSON.parse(localStorage.getItem(KEY)||'{}');
@@ -248,11 +248,18 @@ document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{
 });
 
 // ---- barcode scanning (BarcodeDetector with ZXing fallback)
+function loadZXing(){return new Promise((res,rej)=>{
+  if(window.ZXing&&window.ZXing.BarcodeReader)return res();
+  const s=document.createElement('script');
+  s.src='https://unpkg.com/@zxing/library@0.20.0';
+  s.onload=res;s.onerror=()=>rej(new Error('zxing load failed'));
+  document.head.appendChild(s);});}
 async function startScan(){
   if(scanning)return;
   const video=document.getElementById('cam');
-  try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}}); }
-  catch(e){document.getElementById('scanMsg').textContent='Camera unavailable. Try over HTTPS, or use Search instead.';return;}
+  document.getElementById('scanMsg').textContent='Starting camera…';
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}}}); }
+  catch(e){document.getElementById('scanMsg').textContent='Camera unavailable — allow camera access, or use Search.';return;}
   video.srcObject=stream;await video.play();
   document.getElementById('startScan').style.display='none';
   document.getElementById('scanMsg').textContent='Point at a barcode…';
@@ -266,11 +273,16 @@ async function startScan(){
       loop();return;
     }catch(e){}
   }
-  if(window.ZXing&&window.ZXing.BrowserMultiFormatReader){
+  try{
+    await loadZXing();
     const reader=new window.ZXing.BrowserMultiFormatReader();
-    try{ await reader.decodeFromVideoElementContinuous(video,r=>{if(r&&scanning)onCode(r.getText());});return; }catch(e){}
+    const tick=async()=>{ if(!scanning){try{reader.reset();}catch(e){}return;}
+      try{const r=await reader.decodeFromVideoElement(video);if(r&&scanning){onCode(r.getText());return;}}catch(e){}
+      setTimeout(tick,300);};
+    tick();
+  }catch(e){
+    document.getElementById('scanMsg').textContent='Scanner could not load — please use Search.';
   }
-  document.getElementById('scanMsg').textContent='Scanner not supported in this browser — please use Search.';
 }
 function stopCam(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
 document.getElementById('startScan').onclick=startScan;
@@ -346,8 +358,6 @@ document.querySelector('.ring').addEventListener('touchend',()=>{document.queryS
 document.querySelector('.ring').addEventListener('touchstart',()=>clearTimeout(document.querySelector('.ring')._t));
 function setGoal(){const g=prompt('Daily calorie goal:',db.goal);if(g&&+g>0){db.goal=Math.round(+g);save();render();}}
 
-// ZXing fallback library
-const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.20.0';document.head.appendChild(s);
 render();
 </script>
 </body>

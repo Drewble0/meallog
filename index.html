@@ -232,7 +232,7 @@ document.getElementById('fabAdd').onclick=()=>openSheet('breakfast');
 function openSheet(m){curMeal=m;pending=null;qty=1;
   document.getElementById('sheetTitle').textContent='Add to '+MEALS.find(x=>x.id===m).name;
   document.getElementById('portionMealName').textContent=MEALS.find(x=>x.id===m).name;
-  setMode('scan');stopCam();document.getElementById('startScan').style.display='block';
+  showPanel('scan');stopCam();document.getElementById('startScan').style.display='block';
   sheet.classList.add('show');overlay.classList.add('show');}
 function closeSheet(){sheet.classList.remove('show');overlay.classList.remove('show');stopCam();showPanel('scan');}
 overlay.onclick=closed=>{ if(pending){showSeg();return;} closeSheet();};

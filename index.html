@@ -15,7 +15,7 @@
 :root{
   --bg:#f6f1e7; --card:#fffdf8; --label:#2b3a31; --secondary:#7d7a6f;
   --green:#2e6b62; --orange:#e07a3f; --blue:#4a7a8c; --red:#c05643; --purple:#8a6fa8;
-  --breakfast:#d9822b; --lunch:#3f8f85; --snack:#a2668c; --dinner:#5b8c5a;
+  --breakfast:#bf5b3d; --lunch:#4a7a8c; --snack:#c2557a; --dinner:#5b8c5a;
   --sep:rgba(59,58,50,.14); --fill:#ece5d4;
 }
 @media (prefers-color-scheme: dark){
@@ -89,9 +89,15 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
 .form .row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .big-btn{width:100%;margin-top:16px;border:none;border-radius:12px;background:var(--green);color:#fff;padding:13px;font-family:inherit;font-size:16px;font-weight:700}
 .hint{font-size:12px;color:var(--secondary);text-align:center;padding-top:10px;line-height:1.5}
-.portion-row{display:flex;align-items:center;gap:10px;justify-content:center;padding:6px 0 2px}
-.portion-row button{width:38px;height:38px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:20px;font-weight:600}
-.portion-row b{font-size:17px;min-width:56px;text-align:center}
+.portion-row{display:flex;align-items:center;gap:12px;justify-content:center;padding:10px 0 2px}
+.portion-row button{width:44px;height:44px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:22px;font-weight:600}
+.portion-row input{width:110px;text-align:center;background:var(--fill);border:none;border-radius:12px;padding:10px;font-family:inherit;font-size:20px;font-weight:700;color:var(--label)}
+.grams-chips{display:flex;gap:8px;justify-content:center;padding:10px 0 0}
+.grams-chips button{border:none;background:var(--fill);color:var(--label);border-radius:999px;padding:6px 14px;font-family:inherit;font-size:13px;font-weight:600}
+.meal-pick{display:grid;gap:10px;padding:4px 0 12px}
+.meal-pick button{border:none;border-radius:14px;padding:16px;font-family:inherit;font-size:17px;font-weight:700;color:#fff}
+.form input.flash{background:rgba(91,140,90,.25);box-shadow:inset 0 0 0 2px var(--dinner)}
+.form input.miss{box-shadow:inset 0 0 0 2px rgba(191,91,61,.55)}
 .food-preview{background:var(--fill);border-radius:12px;padding:12px 14px;margin-bottom:6px}
 .food-preview .n{font-size:15px;font-weight:600}
 .food-preview .s{font-size:12px;color:var(--secondary);margin-top:2px}
@@ -158,6 +164,8 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
         <div><label>Carbs (g)</label><input id="fCarb" type="number" inputmode="decimal" placeholder="0"></div>
         <div><label>Fat (g)</label><input id="fFat" type="number" inputmode="decimal" placeholder="0"></div>
       </div>
+      <div class="cam-wrap" id="labelCamWrap" style="display:none;margin-top:12px"><video id="labelCam" playsinline muted></video><div class="reticle"></div></div>
+      <div class="hint" id="labelCamHint" style="display:none;padding:0 0 4px">Line the label up in the frame, then tap Read label.</div>
       <button class="big-btn" id="labelScan" style="background:var(--lunch)">📷 Scan nutrition label</button>
       <div class="scanmsg" id="labelMsg"></div>
       <button class="big-btn" id="manualSave" style="background:var(--green)">Add to Log</button>
@@ -166,11 +174,18 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
 
   <div class="panel" id="panel-portion">
     <div class="food-preview"><div class="n" id="pName"></div><div class="s" id="pInfo"></div></div>
+    <label style="display:block;font-size:13px;font-weight:600;color:var(--secondary);margin:14px 0 5px;text-align:center">How much did you eat? (grams)</label>
     <div class="portion-row">
-      <button id="pMinus">−</button><b id="pQty">1.0×</b><button id="pPlus">＋</button>
+      <button id="pMinus">−</button><input id="pGrams" type="number" inputmode="decimal" value="100"><button id="pPlus">＋</button>
     </div>
-    <div class="scanmsg" id="pPer">per serving</div>
+    <div class="grams-chips"><button data-g="50">50 g</button><button data-g="100">100 g</button><button data-g="150">150 g</button><button data-g="200">200 g</button></div>
+    <div class="scanmsg" id="pPer"></div>
     <button class="big-btn" id="portionSave">Add to <span id="portionMealName"></span></button>
+  </div>
+
+  <div class="panel" id="panel-meal">
+    <div class="hint" style="text-align:left;padding:2px 0 10px">Add this food to…</div>
+    <div class="meal-pick" id="mealPick"></div>
   </div>
 </div>
 
@@ -189,7 +204,7 @@ let db=JSON.parse(localStorage.getItem(KEY)||'{}');
 if(!db.goal) db.goal=2000;
 let curDate=todayKey();
 let curMeal='breakfast';
-let pending=null, qty=1, scanning=false, stream=null;
+let pending=null, grams=100, scanning=false, stream=null;
 
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));}
@@ -222,7 +237,7 @@ function render(){
     tk+=mk;
     const el=document.createElement('div');el.className='meal';
     el.innerHTML=`<div class="meal-head"><h2><span class="dot" style="background:${m.color}"></span>${m.name}</h2><span class="kcal">${Math.round(mk)} kcal</span></div>`
-      +(items.length?items.map((it,i)=>`<div class="item"><div class="name">${esc(it.name)}${it.qty!==1?` <span class="sub">×${it.qty}</span>`:''}</div><div class="right"><span class="kcal">${Math.round(it.kcal*it.qty)}</span><button class="del" data-m="${m.id}" data-i="${i}">✕</button></div></div>`).join('')
+      +(items.length?items.map((it,i)=>`<div class="item"><div class="name">${esc(it.name)}${it.grams?` <span class="sub">${it.grams} g</span>`:''}</div><div class="right"><span class="kcal">${Math.round(it.kcal*it.qty)}</span><button class="del" data-m="${m.id}" data-i="${i}">✕</button></div></div>`).join('')
       :`<div class="empty">Nothing logged</div>`)
       +`<button class="add-btn" data-m="${m.id}" style="--mc:${m.color}">＋ Add</button>`;
     box.appendChild(el);
@@ -247,10 +262,10 @@ function shift(n){const d=new Date(curDate+'T12:00:00');d.setDate(d.getDate()+n)
 
 // ---- sheet & modes
 const sheet=document.getElementById('sheet'),overlay=document.getElementById('overlay');
-document.getElementById('fabAdd').onclick=()=>openSheet('breakfast');
-function openSheet(m){curMeal=m;pending=null;qty=1;stopLabelCam();
-  document.getElementById('sheetTitle').textContent='Add to '+MEALS.find(x=>x.id===m).name;
-  document.getElementById('portionMealName').textContent=MEALS.find(x=>x.id===m).name;
+document.getElementById('fabAdd').onclick=()=>openSheet(null);
+function openSheet(m){curMeal=m;pending=null;grams=100;stopLabelCam();
+  document.getElementById('sheetTitle').textContent=m?'Add to '+MEALS.find(x=>x.id===m).name:'Add Food';
+  document.getElementById('portionMealName').textContent='';
   showPanel('scan');stopCam();document.getElementById('startScan').style.display='block';
   sheet.classList.add('show');overlay.classList.add('show');}
 function closeSheet(){sheet.classList.remove('show');overlay.classList.remove('show');stopCam();stopLabelCam();hideBadge();showPanel('scan');document.getElementById('labelMsg').textContent='';}
@@ -269,10 +284,11 @@ document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{
 // ---- barcode scanning (BarcodeDetector with ZXing fallback)
 function loadZXing(){return new Promise((res,rej)=>{
   if(window.ZXing&&window.ZXing.BarcodeReader)return res();
-  const s=document.createElement('script');
-  s.src='https://unpkg.com/@zxing/library@0.20.0';
-  s.onload=res;s.onerror=()=>rej(new Error('zxing load failed'));
-  document.head.appendChild(s);});}
+  const urls=['https://drewble0.github.io/meallog/lib/zxing-library.min.js','https://unpkg.com/@zxing/library@0.20.0'];
+  const tryUrl=i=>{const s=document.createElement('script');s.src=urls[i];
+    s.onload=()=>res();s.onerror=()=>{i+1<urls.length?tryUrl(i+1):rej(new Error('zxing load failed'));};
+    document.head.appendChild(s);};
+  tryUrl(0);});}
 let scanFails=0;
 async function startScan(){
   if(scanning)return;
@@ -297,6 +313,7 @@ async function startScan(){
   }
   try{
     await loadZXing();
+    if(!scanning)return;
     const hints=new Map([[window.ZXing.DecodeHintType.POSSIBLE_FORMATS,[window.ZXing.BarcodeFormat.EAN_13,window.ZXing.BarcodeFormat.EAN_8,window.ZXing.BarcodeFormat.UPC_A,window.ZXing.BarcodeFormat.UPC_E,window.ZXing.BarcodeFormat.CODE_128]]]);
     const reader=new window.ZXing.BrowserMultiFormatReader(hints);
     const tick=async()=>{ if(!scanning){try{reader.reset();}catch(e){}return;}
@@ -331,47 +348,55 @@ async function onCode(code){
   }catch(e){stopCam();toast('Lookup failed — check connection');}
 }
 
-// ---- OCR nutrition-label scanner (Tesseract.js, loaded on demand)
+// ---- OCR nutrition-label scanner (inline camera + Tesseract.js)
 let ocrStream=null;
-function stopLabelCam(){if(ocrStream){ocrStream.getTracks().forEach(t=>t.stop());ocrStream=null;}}
+function stopLabelCam(){if(ocrStream){ocrStream.getTracks().forEach(t=>t.stop());ocrStream=null;}
+  document.getElementById('labelCamWrap').style.display='none';
+  document.getElementById('labelCamHint').style.display='none';
+  const btn=document.getElementById('labelScan');btn.textContent='📷 Scan nutrition label';btn.disabled=false;}
 function loadTesseract(){return new Promise((res,rej)=>{
   if(window.Tesseract)return res();
-  const s=document.createElement('script');
-  s.src='https://unpkg.com/tesseract.js@5/dist/tesseract.min.js';
-  s.onload=res;s.onerror=()=>rej(new Error('tesseract load failed'));
-  document.head.appendChild(s);});}
+  const urls=['https://drewble0.github.io/meallog/lib/tesseract.min.js','https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'];
+  const tryUrl=i=>{const s=document.createElement('script');s.src=urls[i];
+    s.onload=()=>res();s.onerror=()=>{i+1<urls.length?tryUrl(i+1):rej(new Error('tesseract load failed'));};
+    document.head.appendChild(s);};
+  tryUrl(0);});}
+function flash(id,ok){const el=document.getElementById(id);el.classList.remove('flash','miss');void el.offsetWidth;el.classList.add(ok?'flash':'miss');setTimeout(()=>el.classList.remove('flash','miss'),3000);}
 async function labelScan(){
   const msg=document.getElementById('labelMsg');
   const btn=document.getElementById('labelScan');
-  msg.textContent='Loading OCR engine (first time only)…';
-  try{ await loadTesseract(); }catch(e){msg.textContent='OCR could not load — enter values manually.';return;}
-  msg.textContent='Getting camera…';
+  msg.textContent='Starting camera…';
   let vw;
   try{
     ocrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920,height:{ideal:1080}},focusMode:'continuous'}});
-    vw=document.createElement('video');vw.playsInline=true;vw.muted=true;vw.srcObject=ocrStream;await vw.play();
+    vw=document.getElementById('labelCam');vw.srcObject=ocrStream;await vw.play();
+    document.getElementById('labelCamWrap').style.display='block';
+    document.getElementById('labelCamHint').style.display='block';
   }catch(e){msg.textContent='Camera unavailable — enter values manually.';stopLabelCam();return;}
+  msg.textContent='Loading OCR engine (first time only)…';
+  try{ await loadTesseract(); }catch(e){msg.textContent='OCR could not load — enter values manually.';return;}
+  if(!ocrStream)return;
+  msg.textContent='';
   btn.textContent='📷 Read label';
-  msg.textContent='Fill the view with the nutrition label in good light, then tap Read label.';
   btn.onclick=async()=>{
     btn.disabled=true;btn.textContent='Reading…';msg.textContent='Reading label…';
     try{
       const c=document.createElement('canvas');c.width=vw.videoWidth;c.height=vw.videoHeight;
       c.getContext('2d').drawImage(vw,0,0);
-      stopLabelCam();
       const {data}=await window.Tesseract.recognize(c,'eng');
       const n=parseLabelNumbers(data.text||'');
       if(!n.kcal&&!n.pro&&!n.carb&&!n.fat){msg.textContent='Could not read the label — try closer, better light, flatter label. Or enter manually.';}
       else{
-        msg.textContent='';
+        msg.textContent='Check the fields below — green = read from the label, orange = not found.';
         document.getElementById('fKcal').value=n.kcal||'';
         document.getElementById('fPro').value=n.pro||'';
         document.getElementById('fCarb').value=n.carb||'';
         document.getElementById('fFat').value=n.fat||'';
+        flash('fKcal',!!n.kcal);flash('fPro',!!n.pro);flash('fCarb',!!n.carb);flash('fFat',!!n.fat);
         toast('Label read — please verify the numbers');
       }
     }catch(e){msg.textContent='Read failed — try again or enter manually.';}
-    btn.disabled=false;btn.textContent='📷 Scan nutrition label';btn.onclick=labelScan;stopLabelCam();
+    if(ocrStream){btn.disabled=false;btn.textContent='📷 Read label';}else stopLabelCam();
   };
 }
 
@@ -401,20 +426,35 @@ document.getElementById('searchInput').oninput=e=>{
 
 // ---- portion sheet
 function addFood(f){
-  pending=f;qty=1;stopCam();stopLabelCam();hideSeg();showPanel('portion');
+  pending=f;grams=100;stopCam();stopLabelCam();hideSeg();showPanel('portion');
   document.getElementById('pName').textContent=f.name;
   document.getElementById('pInfo').textContent=(f.brand?f.brand+' · ':'')+f.kcal+' kcal · P '+f.pro+'g · C '+f.carb+'g · F '+f.fat+'g per 100 g';
-  updQty();
+  document.getElementById('pGrams').value=100;
+  updPortion();
 }
-function updQty(){document.getElementById('pQty').textContent=qty.toFixed(1)+'×';
-  document.getElementById('pPer').textContent=Math.round(pending.kcal*qty)+' kcal · P '+Math.round(pending.pro*qty)+'g · C '+Math.round(pending.carb*qty)+'g · F '+Math.round(pending.fat*qty)+'g';}
-document.getElementById('pMinus').onclick=()=>{qty=Math.max(0.1,Math.round((qty-0.5)*10)/10);updQty();};
-document.getElementById('pPlus').onclick=()=>{qty=Math.round((qty+0.5)*10)/10;updQty();};
+function updPortion(){
+  const g=Math.max(0,+document.getElementById('pGrams').value||0);
+  document.getElementById('pPer').textContent=g?Math.round(pending.kcal*g/100)+' kcal · P '+Math.round(pending.pro*g/100)+'g · C '+Math.round(pending.carb*g/100)+'g · F '+Math.round(pending.fat*g/100)+'g':'';
+}
+document.getElementById('pGrams').oninput=updPortion;
+document.getElementById('pMinus').onclick=()=>{const g=+document.getElementById('pGrams').value||0;document.getElementById('pGrams').value=Math.max(5,g-25);updPortion();};
+document.getElementById('pPlus').onclick=()=>{const g=+document.getElementById('pGrams').value||0;document.getElementById('pGrams').value=g+25;updPortion();};
+document.querySelectorAll('.grams-chips button').forEach(b=>b.onclick=()=>{document.getElementById('pGrams').value=b.dataset.g;updPortion();});
+function saveTo(mealId,entry){const d=day();if(!d[mealId])d[mealId]=[];d[mealId].push(entry);save();render();}
 document.getElementById('portionSave').onclick=()=>{
-  const d=day();if(!d[curMeal])d[curMeal]=[];
-  d[curMeal].push({name:pending.name,kcal:pending.kcal,pro:pending.pro,carb:pending.carb,fat:pending.fat,qty});
-  save();render();closeSheet();showSeg();toast('Added to '+MEALS.find(m=>m.id===curMeal).name);
+  const g=Math.max(0,+document.getElementById('pGrams').value||0);
+  if(!g){toast('Enter how many grams you ate');return;}
+  const entry={name:pending.name,kcal:pending.kcal/100,pro:pending.pro/100,carb:pending.carb/100,fat:pending.fat/100,qty:g,grams:g};
+  if(curMeal){saveTo(curMeal,entry);toast('Added to '+MEALS.find(m=>m.id===curMeal).name);closeSheet();showSeg();}
+  else{pickMeal(entry);}
 };
+function pickMeal(entry){
+  hideSeg();showPanel('meal');
+  const box=document.getElementById('mealPick');box.innerHTML='';
+  MEALS.forEach(m=>{const b=document.createElement('button');b.style.background=m.color;b.textContent=m.name;
+    b.onclick=()=>{saveTo(m.id,entry);toast('Added to '+m.name);closeSheet();showSeg();};
+    box.appendChild(b);});
+}
 
 // ---- manual
 document.getElementById('labelScan').onclick=labelScan;
@@ -423,7 +463,9 @@ document.getElementById('manualSave').onclick=()=>{
   const kcal=+document.getElementById('fKcal').value||0;
   if(!name||!kcal){toast('Enter a name and calories');return;}
   const d=day();if(!d[curMeal])d[curMeal]=[];
-  d[curMeal].push({name,kcal,pro:+document.getElementById('fPro').value||0,carb:+document.getElementById('fCarb').value||0,fat:+document.getElementById('fFat').value||0,qty:1});
+  const entry={name,kcal,pro:+document.getElementById('fPro').value||0,carb:+document.getElementById('fCarb').value||0,fat:+document.getElementById('fFat').value||0,qty:1};
+  if(curMeal){saveTo(curMeal,entry);}
+  else{pickMeal(entry);}
   save();render();closeSheet();showSeg();
   ['fName','fKcal','fPro','fCarb','fFat'].forEach(id=>document.getElementById(id).value='');
   toast('Added to '+MEALS.find(m=>m.id===curMeal).name);

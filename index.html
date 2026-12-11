@@ -53,11 +53,6 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
 .item .del{border:none;background:none;color:var(--red);font-size:18px;padding:4px 6px}
 .add-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 32px);margin:8px 16px 14px;padding:10px;border:none;border-radius:12px;font-family:inherit;font-size:15px;font-weight:600;color:#fff;background:var(--mc)}
 .pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;border-radius:7px;padding:2px 8px;margin-bottom:4px}
-.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 12px;background:rgba(255,255,255,.92);color:var(--label);box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.badge .bdot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.2s ease-in-out infinite}
-.badge.err{color:var(--red)} .badge.err .bdot{background:var(--red);animation:none}
-.badge.warn{color:var(--breakfast)} .badge.warn .bdot{background:var(--breakfast)}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
 .empty{padding:4px 16px 10px;font-size:13px;color:var(--secondary)}
 .fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--green);color:#fff;border:none;border-radius:28px;padding:14px 28px;font-family:inherit;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(61,107,82,.35);z-index:20}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none}
@@ -133,6 +128,9 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 .form select{width:100%;min-height:44px;background:var(--fill);color:var(--label);font:inherit;border:0;border-radius:12px;padding:8px}
 #editRemove{display:block;margin:8px auto 0}
 .toast button{border:0;background:none;color:var(--action);min-height:44px;margin-left:8px;font:inherit;font-weight:700}
+.scan-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px;margin-top:6px}
+#scanMsg{padding:10px 0;font-weight:600}
+#startScan{margin-top:4px}
 </style>
 </head>
 <body>
@@ -177,9 +175,25 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   </div>
 
   <div class="panel on" id="panel-scan">
-    <div class="cam-wrap"><video id="cam" playsinline muted></video><div class="reticle"></div><div class="badge" id="scanBadge" style="display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%)"><span class="bdot"></span><span id="scanBadgeTxt"></span></div></div>
-    <div class="scanmsg" id="scanMsg">Point at a barcode…</div>
-    <button class="big-btn" id="startScan" style="display:none">Start Camera</button>
+    <div class="cam-wrap" id="scanPreview" hidden><video id="cam" playsinline muted></video><div class="reticle"></div></div>
+    <div class="scanmsg" id="scanMsg" role="status" aria-atomic="true">Start the camera to scan a barcode.</div>
+    <button class="big-btn" id="startScan">Start camera</button>
+    <div class="scan-actions" id="scanActions">
+      <button class="text-btn" id="scanPhotoButton">Take photo</button>
+      <button class="text-btn" id="scanEnter">Enter barcode</button>
+      <button class="text-btn" id="scanSearch">Search foods</button>
+    </div>
+    <input id="scanPhoto" type="file" accept="image/*" capture="environment" hidden>
+    <form id="scanCodeForm" class="form" hidden>
+      <label for="scanCode">Digits under the barcode</label>
+      <input id="scanCode" type="text" inputmode="numeric" autocomplete="off" required pattern="[0-9]{8}|[0-9]{12,14}">
+      <button class="big-btn" type="submit">Look up barcode</button>
+    </form>
+    <div class="scan-actions" id="scanLookupActions" hidden>
+      <button class="text-btn" id="scanRetryLookup" hidden>Retry lookup</button>
+      <button class="text-btn" id="scanLabel">Scan nutrition label</button>
+      <button class="text-btn" id="scanManual">Manual entry</button>
+    </div>
     <div class="hint">Scanning uses your camera locally. Product data comes from the free, open Open Food Facts database.</div>
   </div>
 
@@ -249,7 +263,7 @@ let db=JSON.parse(localStorage.getItem(KEY)||'{}');
 if(!db.goal) db.goal=2000;
 let curDate=todayKey();
 let curMeal='breakfast';
-let pending=null, scanning=false, stream=null;
+let pending=null, stream=null;
 const byId=id=>document.getElementById(id);
 
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -284,8 +298,6 @@ function nutritionText(food, multiplier=1){
   }).join(' · ');
 }
 
-function badge(txt,cls){const b=document.getElementById('scanBadge');b.className='badge'+(cls?' '+cls:'');b.style.display='flex';document.getElementById('scanBadgeTxt').textContent=txt;}
-function hideBadge(){document.getElementById('scanBadge').style.display='none';}
 function parseLabelNumbers(txt){
   const grab=re=>{const m=txt.match(re);return m?parseFloat(m[1].replace(',','.')):null;};
   const kcal=grab(/(?:calories?|energy)\D{0,12}?(\d{1,4})/i);
@@ -374,11 +386,7 @@ function showPanel(id){
     button.setAttribute('aria-pressed',selected);
   }
   byId('sheetBack').hidden=id!=='portion'&&id!=='meal';
-  if(id==='scan'){
-    byId('startScan').disabled=false;
-    byId('startScan').style.display='block';
-    byId('scanMsg').textContent='Start the camera to scan a barcode.';
-  }
+  if(id==='scan')resetScanner();
   if(id==='manual')syncManualBasis();
   byId('sheetTitle').focus();
 }
@@ -403,83 +411,213 @@ modeButtons.forEach(button=>button.onclick=()=>{
   if(currentPanel==='search')byId('searchInput').focus();
 });
 
-// ---- barcode scanning (BarcodeDetector with ZXing fallback)
-function loadZXing(){return new Promise((res,rej)=>{
-  if(window.ZXing&&window.ZXing.BarcodeReader)return res();
-  const urls=['./lib/zxing-library.min.js','https://unpkg.com/@zxing/library@0.20.0'];
-  const tryUrl=i=>{const s=document.createElement('script');s.src=urls[i];
-    s.onload=()=>res();s.onerror=()=>{i+1<urls.length?tryUrl(i+1):rej(new Error('zxing load failed'));};
-    document.head.appendChild(s);};
-  tryUrl(0);});}
-let scanFails=0;
+// ---- Barcode scanning and recovery
+let scanAttempt=0, scanHint, scanDeadline, scanTick, lookupController, lastBarcode, zxingLoad;
+const barcodeFormats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39'];
+function loadZXing(){
+  if(window.ZXing?.BrowserMultiFormatReader)return Promise.resolve(window.ZXing);
+  if(!zxingLoad){
+    const load=url=>new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      const timer=setTimeout(()=>{script.remove();reject(new Error('Decoder load timed out'));},5000);
+      script.onload=()=>{
+        clearTimeout(timer);
+        if(window.ZXing?.BrowserMultiFormatReader)resolve(window.ZXing);
+        else reject(new Error('Decoder unavailable'));
+      };
+      script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Decoder unavailable'));};
+      script.src=url;
+      document.head.appendChild(script);
+    });
+    zxingLoad=load('./lib/zxing-library.min.js')
+      .catch(()=>load('https://unpkg.com/@zxing/library@0.20.0'))
+      .catch(error=>{zxingLoad=null;throw error;});
+  }
+  return zxingLoad;
+}
+function scannerStatus(message){byId('scanMsg').textContent=message;}
+function stopCam(){
+  scanAttempt++;
+  clearTimeout(scanHint);
+  clearTimeout(scanDeadline);
+  clearTimeout(scanTick);
+  lookupController?.abort();
+  lookupController=null;
+  stream?.getTracks().forEach(track=>track.stop());
+  stream=null;
+  byId('cam').srcObject=null;
+  byId('scanPreview').hidden=true;
+}
+function attemptIsCurrent(attempt){
+  return attempt===scanAttempt&&currentPanel==='scan'&&sheet.classList.contains('show');
+}
+function resetScanner(){
+  stopCam();
+  byId('scanCodeForm').hidden=true;
+  byId('scanCode').value='';
+  byId('scanLookupActions').hidden=true;
+  byId('scanActions').hidden=false;
+  byId('startScan').hidden=false;
+  byId('startScan').textContent='Start camera';
+  scannerStatus('Start the camera to scan a barcode.');
+}
+function scanRecovery(message,{lookup=false,retryLookup=false}={}){
+  stopCam();
+  byId('scanActions').hidden=false;
+  byId('startScan').hidden=false;
+  byId('startScan').textContent='Retry live scan';
+  byId('scanLookupActions').hidden=!lookup;
+  byId('scanRetryLookup').hidden=!retryLookup;
+  scannerStatus(message);
+}
+function beginScanOperation(message){
+  stopCam();
+  byId('scanActions').hidden=true;
+  byId('startScan').hidden=true;
+  byId('scanLookupActions').hidden=true;
+  byId('scanCodeForm').hidden=true;
+  scannerStatus(message);
+  return scanAttempt;
+}
+function nativeDetector(){
+  try{return new BarcodeDetector({formats:barcodeFormats});}
+  catch{return null;}
+}
+function barcodeReader(zxing){
+  const formats=['EAN_13','EAN_8','UPC_A','UPC_E','CODE_128','CODE_39'];
+  return new zxing.BrowserMultiFormatReader(new Map([
+    [zxing.DecodeHintType.POSSIBLE_FORMATS,formats.map(format=>zxing.BarcodeFormat[format])]
+  ]));
+}
 async function startScan(){
-  if(scanning)return;
-  const session=sheetSession;
-  const start=byId('startScan');
-  start.disabled=true;
+  const attempt=beginScanOperation('Starting camera…');
+  scanDeadline=setTimeout(()=>scanRecovery('Camera did not start. Retry or take a photo.'),10000);
   const video=byId('cam');
-  document.getElementById('scanMsg').textContent='Starting camera…';
-  badge('Starting camera…');
-  try{ const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920,height:{ideal:1080}},focusMode:'continuous'}});
-    if(session!==sheetSession){camera.getTracks().forEach(track=>track.stop());return;}
-    stream=camera; }
-  catch(e){if(session!==sheetSession)return;start.disabled=false;hideBadge();document.getElementById('scanMsg').textContent='Camera unavailable — allow camera access, or use Search.';return;}
-  video.srcObject=stream;try{await video.play();}catch{if(session===sheetSession){stopCam();start.disabled=false;byId('scanMsg').textContent='Camera preview could not start. Try again or use Search.';}return;}
-  if(session!==sheetSession)return;
-  document.getElementById('startScan').style.display='none';
-  document.getElementById('scanMsg').textContent='Point at a barcode…';
-  badge('Scanning for barcode…');
-  scanning=true; scanFails=0;
-  if('BarcodeDetector' in window){
-    try{
-      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39']});
-      const loop=async()=>{ if(!scanning)return;
-        try{const codes=await det.detect(video);if(session!==sheetSession)return;if(codes.length){onCode(codes[0].rawValue);return;}}catch(e){}
-        setTimeout(loop,250);};
-      loop();return;
-    }catch(e){}
-  }
   try{
-    await loadZXing();
-    if(!scanning||session!==sheetSession)return;
-    const hints=new Map([[window.ZXing.DecodeHintType.POSSIBLE_FORMATS,[window.ZXing.BarcodeFormat.EAN_13,window.ZXing.BarcodeFormat.EAN_8,window.ZXing.BarcodeFormat.UPC_A,window.ZXing.BarcodeFormat.UPC_E,window.ZXing.BarcodeFormat.CODE_128]]]);
-    const reader=new window.ZXing.BrowserMultiFormatReader(hints);
-    const tick=async()=>{ if(!scanning||session!==sheetSession){try{reader.reset();}catch(e){}return;}
-      try{const r=await reader.decodeFromVideoElement(video);
-        if(session!==sheetSession)return;
-        if(r&&scanning){onCode(r.getText());return;}
-        scanFails++; if(scanFails===40)badge('Hold steady, ~6 in from the barcode','warn');
-      }catch(e){scanFails++; if(scanFails===80)badge('No barcode seen yet — fill the frame','warn');}
-      setTimeout(tick,250);};
-    tick();
-  }catch(e){
-    if(session!==sheetSession)return;
-    stopCam();
-    start.disabled=false;
-    start.style.display='block';
-    byId('scanMsg').textContent='Scanner could not load. Try again or use Search.';
+    const camera=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}
+    });
+    if(!attemptIsCurrent(attempt)){camera.getTracks().forEach(track=>track.stop());return;}
+    stream=camera;
+    video.srcObject=camera;
+    byId('scanPreview').hidden=false;
+    await video.play();
+  }catch{
+    if(attemptIsCurrent(attempt))scanRecovery('Camera unavailable. Check camera permission, take a photo, or search.');
+    return;
   }
-}
-function stopCam(){scanning=false;hideBadge();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
-document.getElementById('startScan').onclick=startScan;
-async function onCode(code){
-  const session=sheetSession;
-  scanning=false;
-  document.getElementById('scanMsg').textContent='Found '+code+' — looking up…';
-  badge('✓ Found '+code);
-  try{
-    const r=await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json`);
-    const j=await r.json();
-    if(session!==sheetSession)return;
-    if(j.status!==1){
-      toast('Not in database — try its nutrition label');
-      stopCam();showPanel('manual');byId('labelMsg').textContent='Barcode not found. Scan the nutrition label or enter values manually.';return;
+  if(!attemptIsCurrent(attempt))return;
+  clearTimeout(scanDeadline);
+  scannerStatus('Looking for a barcode… Keep the whole barcode inside the guide.');
+  scanHint=setTimeout(()=>scannerStatus('Still looking. Hold steady, move slightly farther away, or tilt the package to reduce glare.'),3000);
+  scanDeadline=setTimeout(()=>scanRecovery('No barcode read yet. Retry live scan, take a photo, or search.'),7000);
+  let detector=nativeDetector(), reader;
+  const tick=async()=>{
+    if(!attemptIsCurrent(attempt))return;
+    let code;
+    if(detector){
+      try{code=(await detector.detect(video))[0]?.rawValue;}
+      catch{detector=null;}
+    }else{
+      if(!reader){
+        try{reader=barcodeReader(await loadZXing());}
+        catch{
+          if(attemptIsCurrent(attempt))scanRecovery('Barcode decoder unavailable. Enter the barcode or search.');
+          return;
+        }
+      }
+      if(!attemptIsCurrent(attempt))return;
+      // Decode one frame at a time. The app owns the retry timer and camera.
+      try{code=reader.decode(video).getText();}catch{}
     }
-    const p=j.product;
-    stopCam();
-    addFood({name:p.product_name||p.generic_name||'Unnamed product',brand:p.brands||'',...nut(p.nutriments),src:'scan'});
-  }catch(e){if(session===sheetSession){stopCam();byId('startScan').disabled=false;byId('startScan').style.display='block';byId('scanMsg').textContent='Lookup failed. Try again or use Search.';}}
+    if(!attemptIsCurrent(attempt))return;
+    if(code)lookupBarcode(code);
+    else scanTick=setTimeout(tick,250);
+  };
+  await tick();
 }
+async function decodePhoto(file){
+  const attempt=beginScanOperation('Reading barcode from photo…');
+  scanDeadline=setTimeout(()=>scanRecovery('Photo took too long to read. Try another photo or enter the barcode.'),14000);
+  const url=URL.createObjectURL(file);
+  try{
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(!attemptIsCurrent(attempt))return;
+    let code;
+    const detector=nativeDetector();
+    if(detector){
+      try{code=(await detector.detect(image))[0]?.rawValue;}catch{}
+    }
+    if(!code&&attemptIsCurrent(attempt)){
+      const reader=barcodeReader(await loadZXing());
+      if(attemptIsCurrent(attempt))code=reader.decode(image).getText();
+    }
+    if(attemptIsCurrent(attempt)){
+      if(code)lookupBarcode(code);
+      else scanRecovery('No barcode read from the photo. Try another photo or enter the digits.');
+    }
+  }catch{
+    if(attemptIsCurrent(attempt))scanRecovery('Could not read the photo. Try a sharper photo or enter the barcode.');
+  }finally{URL.revokeObjectURL(url);}
+}
+async function lookupBarcode(code){
+  const attempt=beginScanOperation('Barcode read. Looking up food…');
+  lastBarcode=code;
+  const controller=new AbortController();
+  lookupController=controller;
+  scanDeadline=setTimeout(()=>{
+    scanRecovery('The food database didn’t respond. Retry lookup or search.',{lookup:true,retryLookup:true});
+  },10000);
+  try{
+    const response=await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json`,{signal:controller.signal});
+    if(!attemptIsCurrent(attempt))return;
+    if(response.status===404){
+      scanRecovery('Barcode read, but no product found. Scan the nutrition label or enter the food manually.',{lookup:true});
+      return;
+    }
+    if(!response.ok)throw new Error('Lookup failed');
+    const result=await response.json();
+    if(!attemptIsCurrent(attempt))return;
+    if(result.status!==1||!result.product){
+      scanRecovery('Barcode read, but no product found. Scan the nutrition label or enter the food manually.',{lookup:true});
+      return;
+    }
+    const product=result.product;
+    addFood({name:product.product_name||product.generic_name||'Unnamed product',brand:product.brands||'',...nut(product.nutriments),src:'scan'});
+  }catch{
+    if(attemptIsCurrent(attempt))scanRecovery('Couldn’t reach the food database. Retry lookup or search.',{lookup:true,retryLookup:true});
+  }
+}
+byId('startScan').onclick=startScan;
+byId('scanPhotoButton').onclick=()=>byId('scanPhoto').click();
+byId('scanPhoto').onchange=event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(file&&currentPanel==='scan'&&sheet.classList.contains('show'))decodePhoto(file);
+};
+byId('scanEnter').onclick=()=>{
+  byId('scanCodeForm').hidden=false;
+  byId('scanCode').focus();
+};
+byId('scanCodeForm').onsubmit=event=>{
+  event.preventDefault();
+  lookupBarcode(byId('scanCode').value);
+};
+byId('scanSearch').onclick=()=>{
+  stopCam();
+  showPanel('search');
+  byId('searchInput').focus();
+};
+byId('scanRetryLookup').onclick=()=>lookupBarcode(lastBarcode);
+byId('scanManual').onclick=()=>{stopCam();showPanel('manual');};
+byId('scanLabel').onclick=()=>{stopCam();showPanel('manual');labelScan();};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&stream&&attemptIsCurrent(scanAttempt)){
+    scanRecovery('Camera paused. Retry live scan when you’re ready.');
+  }
+});
 
 // ---- OCR nutrition-label scanner (inline camera + Tesseract.js)
 let ocrStream=null;

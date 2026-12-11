@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MealLog</title>
+<title>DailyBase</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="MealLog">
+<meta name="apple-mobile-web-app-title" content="DailyBase">
 <meta name="theme-color" content="#f6f1e7">
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233d6b52'/><text x='50' y='68' font-size='52' text-anchor='middle'>🥗</text></svg>">
 <link rel="preconnect" href="https://rsms.me/">
@@ -209,18 +209,18 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 </head>
 <body>
 <header class="header diary-header">
-  <div class="diary-wordmark"><span class="brand-mark" aria-hidden="true">▤</span> MealLog</div>
+  <div class="diary-wordmark"><span class="brand-mark" aria-hidden="true">▤</span> DailyBase</div>
   <button class="text-btn today-jump" id="jumpToday" hidden>Back to today</button>
 </header>
 <main class="diary">
   <p class="scanmsg" id="storageStatus" role="status">Opening your diary…</p>
   <div class="backup-actions storage-recovery" id="storageRecovery" hidden>
     <button class="text-btn" id="legacyExport" hidden>Export original diary</button>
-    <button class="text-btn" id="retryStorage" hidden>Reload MealLog</button>
+    <button class="text-btn" id="retryStorage" hidden>Reload DailyBase</button>
     <button class="text-btn" id="startFresh" hidden>Start a separate diary</button>
   </div>
   <div class="backup-review" id="freshReview" hidden>
-    <p>This starts an empty diary on this device. MealLog saves a copy of the unreadable diary that you can export.</p>
+    <p>This starts an empty diary on this device. DailyBase saves a copy of the unreadable diary that you can export.</p>
     <button class="text-btn" id="confirmFresh">Start empty diary</button>
     <button class="text-btn" id="cancelFresh">Cancel</button>
   </div>
@@ -252,7 +252,7 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <details class="diary-detail" id="recoveryReview" hidden>
     <summary>Review recovered entries <span id="recoveryCount"></span></summary>
     <div class="backup-panel">
-      <p>MealLog saves these entries separately. To count one in your totals, choose its date and meal.</p>
+      <p>DailyBase saves these entries separately. To count one in your totals, choose its date and meal.</p>
       <div id="recoveredEntries"></div>
       <button class="text-btn" id="exportRecovery">Export entries for review</button>
     </div>
@@ -270,7 +270,7 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <details class="diary-detail" id="foodCatalog">
     <summary>Local food catalog</summary>
     <div class="backup-panel">
-      <p>MealLog includes six USDA foods. Import a JSON file from USDA FoodData Central or a JSON or JSON Lines file from Open Food Facts. Each file can be up to 25 MB.</p>
+      <p>DailyBase includes six USDA foods. Import a JSON file from USDA FoodData Central or a JSON or JSON Lines file from Open Food Facts. Each file can be up to 25 MB.</p>
       <label for="catalogFile">Import foods</label>
       <input type="file" id="catalogFile" disabled>
       <p id="catalogStatus" role="status"></p>
@@ -334,7 +334,7 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
       <button class="text-btn" id="scanLabel">Scan nutrition label</button>
       <button class="text-btn" id="scanManual">Enter food manually</button>
     </div>
-    <div class="hint">MealLog checks the food catalog on this device first.</div>
+    <div class="hint">DailyBase checks the food catalog on this device first.</div>
   </div>
 
   <div class="panel" id="panel-search">
@@ -398,7 +398,9 @@ const MEALS=[
  {id:'snack',name:'Snack',color:'var(--snack)'},
  {id:'dinner',name:'Dinner',color:'var(--dinner)'}
 ];
-const KEY='meallog.v1';
+const KEY='dailybase.v1';
+// Read-only compatibility with the original localStorage diary.
+const LEGACY_KEY='meallog.v1';
 let db={goal:2000,days:{}}, diaryRevision=0, storageConnection, diaryBusy=false, diaryReady=false;
 let curDate=todayKey();
 let curMeal='breakfast';
@@ -736,14 +738,14 @@ async function startScan(){
     byId('scanPreview').hidden=false;
     await video.play();
   }catch{
-    if(attemptIsCurrent(attempt))scanRecovery('MealLog could not open the camera. Check camera access, take a photo, or search for the food.');
+    if(attemptIsCurrent(attempt))scanRecovery('DailyBase could not open the camera. Check camera access, take a photo, or search for the food.');
     return;
   }
   if(!attemptIsCurrent(attempt))return;
   clearTimeout(scanDeadline);
   scannerStatus('Looking for a barcode… Fit the whole barcode inside the guide.');
   scanHint=setTimeout(()=>scannerStatus('Still looking. Hold steady or move back a little. If there is glare, tilt the package.'),3000);
-  scanDeadline=setTimeout(()=>scanRecovery('MealLog could not read the barcode. Scan again, take a photo, or search for the food.'),7000);
+  scanDeadline=setTimeout(()=>scanRecovery('DailyBase could not read the barcode. Scan again, take a photo, or search for the food.'),7000);
   let detector=nativeDetector(), reader;
   const tick=async()=>{
     if(!attemptIsCurrent(attempt))return;
@@ -789,10 +791,10 @@ async function decodePhoto(file){
     }
     if(attemptIsCurrent(attempt)){
       if(code)lookupBarcode(code);
-      else scanRecovery('MealLog could not read the barcode in your photo. Take another photo or enter the digits.');
+      else scanRecovery('DailyBase could not read the barcode in your photo. Take another photo or enter the digits.');
     }
   }catch{
-    if(attemptIsCurrent(attempt))scanRecovery('MealLog could not read the photo. Take a clearer photo or enter the barcode.');
+    if(attemptIsCurrent(attempt))scanRecovery('DailyBase could not read the photo. Take a clearer photo or enter the barcode.');
   }finally{URL.revokeObjectURL(url);}
 }
 async function lookupBarcode(code){
@@ -814,20 +816,20 @@ async function lookupBarcode(code){
     const response=await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json`,{signal:controller.signal});
     if(!attemptIsCurrent(attempt))return;
     if(response.status===404){
-      scanRecovery('MealLog found no food for this barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
+      scanRecovery('DailyBase found no food for this barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
       return;
     }
     if(!response.ok)throw new Error('Lookup failed');
     const result=await response.json();
     if(!attemptIsCurrent(attempt))return;
     if(result.status!==1||!result.product){
-      scanRecovery('MealLog found no food for this barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
+      scanRecovery('DailyBase found no food for this barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
       return;
     }
     const product=result.product;
     addFood({name:product.product_name||product.generic_name||'Unnamed product',brand:product.brands||'',...nut(product.nutriments),src:'scan'});
   }catch{
-    if(attemptIsCurrent(attempt))scanRecovery('MealLog could not reach the food database. Look up the barcode again or search for the food.',{lookup:true,retryLookup:true});
+    if(attemptIsCurrent(attempt))scanRecovery('DailyBase could not reach the food database. Look up the barcode again or search for the food.',{lookup:true,retryLookup:true});
   }
 }
 byId('startScan').onclick=startScan;
@@ -901,7 +903,7 @@ async function labelScan(){
     msg.textContent='Loading label reader…';
     await loadTesseract();
   }catch{
-    if(session===sheetSession){stopLabelCam();msg.textContent='MealLog could not start the label scan. Try again or enter the values manually.';}
+    if(session===sheetSession){stopLabelCam();msg.textContent='DailyBase could not start the label scan. Try again or enter the values manually.';}
     return;
   }
   if(session!==sheetSession)return;
@@ -920,7 +922,7 @@ async function labelScan(){
       if(session!==sheetSession)return;
       const values=parseLabelNumbers(data.text||'');
       if(Object.values(values).every(value=>value===null)){
-        msg.textContent='MealLog could not read the label. Try more light or enter the values manually.';
+        msg.textContent='DailyBase could not read the label. Try more light or enter the values manually.';
         return;
       }
       for(const [key,id] of Object.entries(labelFields)){
@@ -934,7 +936,7 @@ async function labelScan(){
       byId('labelBasis').onchange();
       msg.textContent='Compare the numbers with the label. Choose what they apply to, such as one serving.';
     }catch{
-      if(session===sheetSession)msg.textContent='MealLog could not read the label. Try again or enter the values manually.';
+      if(session===sheetSession)msg.textContent='DailyBase could not read the label. Try again or enter the values manually.';
     }finally{
       if(session===sheetSession)btn.disabled=false;
     }
@@ -1160,13 +1162,14 @@ byId('editGoal').onclick=async()=>{
 };
 
 // ---- Portable backups
-const backupFormat='meallog-backup';
+const backupFormat='dailybase-backup';
+const legacyBackupFormat='meallog-backup';
 const backupVersion=1;
 const backupNutrients=['kcal','pro','carb','fat'];
 const backupColumns=['record','version','date','meal','name','kcal','protein_g','carbs_g','fat_g','quantity','grams','servings','calorie_goal'];
 const validMeals=new Set(MEALS.map(meal=>meal.id));
 let stagedBackup=null, backupRead=0;
-function backupCheck(condition,message='This file contains diary data that MealLog cannot use.'){
+function backupCheck(condition,message='This file contains diary data that DailyBase cannot use.'){
   if(!condition)throw new Error(message);
 }
 function backupObject(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
@@ -1208,7 +1211,7 @@ function readBackupJson(text){
   try{data=JSON.parse(text);}
   catch{throw new Error('This file is not valid JSON.');}
   if(backupObject(data)&&Object.hasOwn(data,'format')){
-    backupCheck(data.format===backupFormat&&data.version===backupVersion,'This MealLog backup version is unsupported.');
+    backupCheck((data.format===backupFormat||data.format===legacyBackupFormat)&&data.version===backupVersion,'This DailyBase backup version is unsupported.');
     return validateBackup(data.data);
   }
   return validateBackup(migrateLegacyDiary(text).data);
@@ -1266,7 +1269,7 @@ function csvNumber(value){
 function readBackupCsv(text){
   const [columns,...rows]=parseBackupCsv(text);
   backupCheck(columns?.length===backupColumns.length&&columns.every((value,index)=>value===backupColumns[index]),
-    'Choose a CSV exported by MealLog.');
+    'Choose a CSV exported by DailyBase.');
   const days={};
   let goal=null;
   for(const row of rows){
@@ -1292,7 +1295,7 @@ function downloadBackup(extension){
   const content=json?JSON.stringify({
     format:backupFormat,version:backupVersion,exportedAt:new Date().toISOString(),data:db
   },null,2):exportBackupCsv();
-  downloadBackupFile(content,json?'application/json':'text/csv;charset=utf-8','meallog-'+todayKey()+'.'+extension);
+  downloadBackupFile(content,json?'application/json':'text/csv;charset=utf-8','dailybase-'+todayKey()+'.'+extension);
   byId('backupStatus').textContent=extension.toUpperCase()+' backup prepared.';
 }
 function downloadBackupFile(content,type,name){
@@ -1342,7 +1345,7 @@ byId('backupRestore').onclick=async()=>{
   if(!stagedBackup)return;
   const next=stagedBackup.payload;
   if(!await updateDiary((draft,store)=>store(next),diaryRevision,{recover:true})){
-    byId('backupStatus').textContent='MealLog could not restore this backup. Your diary did not change.';
+    byId('backupStatus').textContent='DailyBase could not restore this backup. Your diary did not change.';
     return;
   }
   setDiaryReady(true);
@@ -1354,7 +1357,66 @@ byId('backupRestore').onclick=async()=>{
 };
 
 // ---- IndexedDB diary and food catalog
-const databaseName='meallog';
+const databaseName='dailybase';
+const legacyDatabaseName='meallog';
+const renameMarker='dailybase-migration-v1';
+function openLegacyStorage(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(legacyDatabaseName);
+    let missing=false;
+    request.onupgradeneeded=()=>{
+      // Abort creating the old database on devices that never used it.
+      missing=true;
+      request.transaction.abort();
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>missing?resolve(null):reject(request.error);
+    request.onblocked=()=>showStorageRecovery('Close the older app tab to finish copying your diary.');
+  });
+}
+async function readLegacyStores(){
+  const legacy=await openLegacyStorage();
+  if(!legacy)return [];
+  try{
+    const names=['diary','settings','foods'].filter(name=>legacy.objectStoreNames.contains(name));
+    if(!names.length)return [];
+    const transaction=legacy.transaction(names);
+    const done=transactionResult(transaction);
+    const snapshots=names.map(name=>{
+      const store=transaction.objectStore(name);
+      return Promise.all([requestResult(store.getAllKeys()),requestResult(store.getAll())])
+        .then(([keys,values])=>({name,keys,values}));
+    });
+    const [result]=await Promise.all([Promise.all(snapshots),done]);
+    return result;
+  }finally{legacy.close();}
+}
+async function migrateStorageName(connection){
+  const migrated=await requestResult(connection.transaction('settings').objectStore('settings').get(renameMarker));
+  if(migrated)return;
+  const legacy=await readLegacyStores();
+  const transaction=connection.transaction(['diary','settings','foods'],'readwrite');
+  const done=transactionResult(transaction);
+  const settings=transaction.objectStore('settings');
+  const diary=transaction.objectStore('diary');
+  settings.get(renameMarker).onsuccess=event=>{
+    if(event.target.result)return;
+    diary.get('journal').onsuccess=journal=>{
+      if(!journal.target.result){
+        for(const {name,keys,values} of legacy){
+          const store=transaction.objectStore(name);
+          values.forEach((value,index)=>{
+            if(name==='foods')store.put(value);
+            else store.put(value,keys[index]);
+          });
+        }
+      }
+      settings.put(true,renameMarker);
+    };
+  };
+  await done;
+}
+
 function openStorage(version){
   return new Promise((resolve,reject)=>{
     const request=version?indexedDB.open(databaseName,version):indexedDB.open(databaseName);
@@ -1371,7 +1433,7 @@ function openStorage(version){
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
     request.onblocked=()=>{
-      showStorageRecovery('Another MealLog tab is blocking the storage upgrade. Close it and reload this page.');
+      showStorageRecovery('Another DailyBase tab is blocking the storage upgrade. Close it and reload this page.');
     };
   });
 }
@@ -1388,13 +1450,15 @@ async function connectStorage(){
     connection.close();
     connection=await openStorage(version);
   }
+  try{await migrateStorageName(connection);}
+  catch(error){connection.close();throw error;}
   connection.onversionchange=()=>{
     connection.close();
     storageConnection=null;
     setDiaryReady(false);
     byId('catalogFile').disabled=true;
     byId('onlineFood').disabled=true;
-    showStorageRecovery('MealLog storage changed in another tab. Reload to reconnect.');
+    showStorageRecovery('DailyBase storage changed in another tab. Reload to reconnect.');
   };
   return connection;
 }
@@ -1411,7 +1475,7 @@ function requestResult(request){
   });
 }
 function originalDiary(){
-  try{return localStorage.getItem(KEY);}
+  try{return (localStorage.getItem(KEY)??localStorage.getItem(LEGACY_KEY));}
   catch{return null;}
 }
 function legacyNumber(value){
@@ -1438,7 +1502,7 @@ function knownMeal(value){
   return validMeals.has(id)?id:null;
 }
 function recoverDiaryData(raw){
-  backupCheck(backupObject(raw),'The original diary is not a valid MealLog log.');
+  backupCheck(backupObject(raw),'The original diary is not a valid DailyBase log.');
   const goal=legacyNumber(raw.goal);
   const review=Array.isArray(raw.recovery)?raw.recovery.slice():[];
   const data={...raw,goal:goal>=1?goal:2000,days:{}};
@@ -1486,7 +1550,7 @@ function recoverDiaryData(raw){
 function migrateLegacyDiary(text){
   if(text===null)return {data:{goal:2000,days:{}},adjusted:false};
   const raw=JSON.parse(text.replace(/^\uFEFF/,''));
-  if(backupObject(raw)&&raw.format===backupFormat&&raw.version===backupVersion){
+  if(backupObject(raw)&&(raw.format===backupFormat||raw.format===legacyBackupFormat)&&raw.version===backupVersion){
     return {...recoverDiaryData(raw.data),adjusted:true};
   }
   if(backupObject(raw)&&raw.days===undefined&&Object.keys(raw).some(backupDate)){
@@ -1547,7 +1611,7 @@ function renderRecoveryReview(){
   }
 }
 byId('exportRecovery').onclick=()=>{
-  downloadBackupFile(JSON.stringify(db.recovery,null,2),'application/json','meallog-review-'+todayKey()+'.json');
+  downloadBackupFile(JSON.stringify(db.recovery,null,2),'application/json','dailybase-review-'+todayKey()+'.json');
 };
 function refreshRecoveryNotice(){
   if(db.recovery?.length){
@@ -1580,7 +1644,7 @@ async function initializeDiary(){
         }
       }
       // A localStorage access error must not be mistaken for an empty diary.
-      const text=localStorage.getItem(KEY);
+      const text=(localStorage.getItem(KEY)??localStorage.getItem(LEGACY_KEY));
       const legacy=migrateLegacyDiary(text);
       if(legacy.adjusted){
         archivedDiary=text;
@@ -1615,7 +1679,7 @@ function showStorageRecovery(message,{retry=false,allowFresh=false}={}){
 byId('legacyExport').onclick=()=>{
   const text=archivedDiary??originalDiary();
   if(text===null)return;
-  downloadBackupFile(text,'application/json','meallog-original-'+todayKey()+'.json');
+  downloadBackupFile(text,'application/json','dailybase-original-'+todayKey()+'.json');
 };
 byId('retryStorage').onclick=()=>location.reload();
 byId('startFresh').onclick=()=>{
@@ -1655,7 +1719,7 @@ byId('confirmFresh').onclick=async()=>{
     refreshRecoveryNotice();
     byId('fabAdd').focus({preventScroll:true});
   }catch{
-    showStorageRecovery('MealLog could not start a separate diary. Reload to check your diary, or export the original.',{retry:true,allowFresh:!diaryReady});
+    showStorageRecovery('DailyBase could not start a separate diary. Reload to check your diary, or export the original.',{retry:true,allowFresh:!diaryReady});
   }finally{
     approve.disabled=false;
     diaryBusy=false;
@@ -1696,7 +1760,7 @@ async function updateDiary(change,expectedRevision=diaryRevision,{recover=false}
       if(sheet.classList.contains('show'))closeSheet();
       render();
       toast('Your diary changed in another tab. Check the latest entries, then try again.');
-    }else toast('MealLog could not save to this device. Your diary did not change.');
+    }else toast('DailyBase could not save to this device. Your diary did not change.');
     return false;
   }finally{diaryBusy=false;}
 }
@@ -1785,14 +1849,14 @@ byId('catalogFile').onchange=async event=>{
     const text=(await file.text()).replace(/^\uFEFF/,'');
     let rows;
     try{rows=readCatalogRows(text,/\.(?:jsonl|ndjson)$/i.test(file.name));}
-    catch{throw new Error('MealLog could not read this JSON or JSON Lines file.');}
+    catch{throw new Error('DailyBase could not read this JSON or JSON Lines file.');}
     const foods=new Map();
     for(const row of rows){
       if(!backupObject(row))continue;
       const food=row.fdcId?usdaCatalogFood(row):offCatalogFood(row);
       if(food)foods.set(food.id,food);
     }
-    if(!foods.size)throw new Error('MealLog found no supported USDA or Open Food Facts entries with nutrition values.');
+    if(!foods.size)throw new Error('DailyBase found no supported USDA or Open Food Facts entries with nutrition values.');
     const transaction=catalogStore('readwrite');
     const complete=transactionResult(transaction);
     const store=transaction.objectStore('foods');
@@ -1852,17 +1916,17 @@ async function initializeCatalog(){
     await seedStarterFoods();
     await catalogCount();
   }catch{
-    byId('catalogStatus').textContent='MealLog could not load the six starter foods. You can still try importing a food file.';
+    byId('catalogStatus').textContent='DailyBase could not load the six starter foods. You can still try importing a food file.';
   }
 }
-async function startMealLog(){
+async function startDailyBase(){
   setDiaryReady(false);
   byId('onlineFood').disabled=true;
   try{storageConnection=await connectStorage();}
   catch(error){
     const reason=error?.name? ' ('+error.name+')':'';
-    showStorageRecovery('MealLog could not open IndexedDB, the browser storage for your diary'+reason+'. If available, export the original diary before changing browser settings.',{retry:true});
-    byId('catalogStatus').textContent='To import foods, MealLog needs access to IndexedDB.';
+    showStorageRecovery('DailyBase could not open IndexedDB, the browser storage for your diary'+reason+'. If available, export the original diary before changing browser settings.',{retry:true});
+    byId('catalogStatus').textContent='To import foods, DailyBase needs access to IndexedDB.';
     return;
   }
   setDiaryReady(false);
@@ -1878,12 +1942,12 @@ async function startMealLog(){
     const detail=error instanceof SyntaxError?'The original diary is not valid JSON.':
       error instanceof DOMException?'Browser storage error: '+error.name+'.':
       error?.message||'An unknown error occurred.';
-    showStorageRecovery('MealLog could not open your diary. '+detail+' Export the original diary if that option appears. You can also restore a backup.',
+    showStorageRecovery('DailyBase could not open your diary. '+detail+' Export the original diary if that option appears. You can also restore a backup.',
       {retry:true,allowFresh:!!persisted||originalDiary()!==null});
   }
   await catalog;
 }
-startMealLog();
+startDailyBase();
 </script>
 </body>
 </html>

@@ -203,6 +203,7 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <button class="text-btn today-jump" id="jumpToday" hidden>Back to today</button>
 </header>
 <main class="diary">
+  <p class="scanmsg" id="storageStatus" role="status">Opening local diary…</p>
   <section class="calendar" aria-label="Diary dates">
     <div class="calendar-head">
       <h1 id="dateLabel"></h1>
@@ -237,6 +238,16 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <details class="diary-detail" id="weekProgress">
     <summary>Weekly calories <span id="weekCoverage"></span></summary>
     <div id="weekTotals"></div>
+  </details>
+  <details class="diary-detail" id="foodCatalog">
+    <summary>Local food catalog</summary>
+    <div class="backup-panel">
+      <p>Includes six USDA staple foods. Import a USDA FoodData Central JSON extract or an Open Food Facts JSON or JSON Lines extract, up to 25 MB per file.</p>
+      <div class="backup-actions"><button class="text-btn" id="catalogChoose">Import foods</button></div>
+      <input type="file" accept=".json,.jsonl,.ndjson" id="catalogFile" hidden>
+      <p id="catalogStatus" role="status"></p>
+      <label><input type="checkbox" id="onlineFood"> Allow Open Food Facts online lookup</label>
+    </div>
   </details>
   <details class="diary-detail" id="backupSection">
     <summary>Backups</summary>
@@ -295,12 +306,12 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
       <button class="text-btn" id="scanLabel">Scan nutrition label</button>
       <button class="text-btn" id="scanManual">Manual entry</button>
     </div>
-    <div class="hint">Scanning uses your camera locally. Product data comes from the free, open Open Food Facts database.</div>
+    <div class="hint">Barcodes are checked against your local food catalog first.</div>
   </div>
 
   <div class="panel" id="panel-search">
     <input class="searchbar" id="searchInput" aria-label="Search foods" placeholder="Search foods (e.g. greek yogurt)" autocomplete="off">
-    <div id="searchResults"><div class="hint">Type to search millions of foods, brands and restaurant items.</div></div>
+    <div id="searchResults"><div class="hint">Search imported foods by name or brand.</div></div>
   </div>
 
   <div class="panel" id="panel-manual">
@@ -360,22 +371,25 @@ const MEALS=[
  {id:'dinner',name:'Dinner',color:'var(--dinner)'}
 ];
 const KEY='meallog.v1';
-let db=JSON.parse(localStorage.getItem(KEY)||'{}');
-if(!db.goal) db.goal=2000;
+let db={goal:2000,days:{}}, diaryRevision=0, storageConnection, diaryBusy=false;
 let curDate=todayKey();
 let curMeal='breakfast';
 let pending=null, stream=null;
 const byId=id=>document.getElementById(id);
 
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function save(){localStorage.setItem(KEY,JSON.stringify(db));}
-function day(){if(!db.days)db.days={};if(!db.days[curDate])db.days[curDate]={};return db.days[curDate];}
+function day(){return db.days?.[curDate]||{};}
+function mealEntries(diary,date,meal){
+  const days=diary.days??={};
+  const meals=days[date]??={};
+  return meals[meal]??=[];
+}
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function toast(message, undo){
   const box=byId('toast'), button=byId('toastUndo');
   byId('toastMessage').textContent=message;
   button.hidden=!undo;
-  button.onclick=undo ? ()=>{undo();toast('Food restored');} : null;
+  button.onclick=undo||null;
   box.style.display='block';
   clearTimeout(box.timer);
   box.timer=setTimeout(()=>{box.style.display='none';button.onclick=null;},undo?8000:2500);
@@ -547,6 +561,7 @@ function openDialog(title){
   background.forEach(element=>element.inert=true);
 }
 function openSheet(meal,mode='scan'){
+  if(!storageConnection||diaryBusy)return;
   curMeal=meal;
   pending=null;
   sourcePanel=null;
@@ -760,6 +775,13 @@ async function lookupBarcode(code){
     scanRecovery('The food database didn’t respond. Retry lookup or search.',{lookup:true,retryLookup:true});
   },10000);
   try{
+    const local=await lookupLocalBarcode(code);
+    if(!attemptIsCurrent(attempt))return;
+    if(local){addFood(local);return;}
+    if(!byId('onlineFood').checked){
+      scanRecovery('Barcode not in your local catalog. Scan the nutrition label or enter the food manually.',{lookup:true});
+      return;
+    }
     const response=await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json`,{signal:controller.signal});
     if(!attemptIsCurrent(attempt))return;
     if(response.status===404){
@@ -896,32 +918,64 @@ for(const id of Object.values(labelFields)){
   });
 }
 
-// ---- search
-let sTimer, searchRequest=0;
-document.getElementById('searchInput').oninput=e=>{
+// ---- Food search
+let searchTimer, searchRequest=0;
+function searchMessage(message){
+  const hint=document.createElement('div');
+  hint.className='hint';
+  hint.textContent=message;
+  byId('searchResults').replaceChildren(hint);
+}
+function showFoodResults(items){
+  byId('searchResults').replaceChildren(...items.map(food=>{
+    const row=document.createElement('div'), info=document.createElement('div'), name=document.createElement('div');
+    const description=document.createElement('div'), choose=document.createElement('button');
+    row.className='result';
+    name.className='n';
+    name.textContent=food.name;
+    description.className='s';
+    description.textContent=[food.brand,food.source,nutritionText(food)+' per 100 g'].filter(Boolean).join(' · ');
+    choose.textContent='Choose';
+    choose.setAttribute('aria-label','Choose '+food.name);
+    choose.onclick=()=>addFood(food);
+    info.append(name,description);
+    row.append(info,choose);
+    return row;
+  }));
+}
+byId('searchInput').oninput=event=>{
   const request=++searchRequest;
-  clearTimeout(sTimer);const q=e.target.value.trim();
-  if(q.length<2){document.getElementById('searchResults').innerHTML='<div class="hint">Type to search millions of foods.</div>';return;}
-  sTimer=setTimeout(async()=>{
-    document.getElementById('searchResults').innerHTML='<div class="hint">Searching…</div>';
+  clearTimeout(searchTimer);
+  const query=event.target.value.trim();
+  if(query.length<2){searchMessage('Search imported foods by name or brand.');return;}
+  searchTimer=setTimeout(async()=>{
+    searchMessage('Searching local foods…');
     try{
-      const u=`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=product_name,brands,nutriments,code`;
-      const r=await fetch(u);const j=await r.json();
+      const local=await searchLocalFoods(query);
       if(request!==searchRequest)return;
-      const items=(j.products||[]).filter(p=>p.product_name);
-      if(!items.length){document.getElementById('searchResults').innerHTML='<div class="hint">No results.</div>';return;}
-      document.getElementById('searchResults').innerHTML=items.map((p,i)=>{
-        const n=nut(p.nutriments);
-        return `<div class="result"><div><div class="n">${esc(p.product_name)}</div><div class="s">${esc(p.brands||'')} · ${nutritionText(n)} per 100 g</div></div><button data-i="${i}" aria-label="Choose ${esc(p.product_name)}">Choose</button></div>`;
-      }).join('');
-      document.querySelectorAll('#searchResults button').forEach(b=>b.onclick=()=>{
-        const p=items[+b.dataset.i];
-        addFood({name:p.product_name,brand:p.brands||'',...nut(p.nutriments)});
-      });
-    }catch(e){if(request!==searchRequest)return;document.getElementById('searchResults').innerHTML='<div class="hint">Search failed — check connection.</div>';}
-  },400);
+      if(local.length){showFoodResults(local);return;}
+      if(!byId('onlineFood').checked){
+        searchMessage('No local matches. Try another name or import foods from Local food catalog.');
+        return;
+      }
+      searchMessage('Searching Open Food Facts…');
+      const url=new URL('/cgi/search.pl',OFF);
+      url.search=new URLSearchParams({search_terms:query,search_simple:'1',action:'process',json:'1',page_size:'20',
+        fields:'product_name,brands,nutriments,code'});
+      const response=await fetch(url);
+      if(!response.ok)throw new Error('Search unavailable');
+      const data=await response.json();
+      if(request!==searchRequest)return;
+      const results=(data.products||[]).filter(product=>product.product_name).map(product=>({
+        name:product.product_name,brand:product.brands,source:'Open Food Facts',...nut(product.nutriments)
+      }));
+      if(results.length)showFoodResults(results);
+      else searchMessage('No results. Try another name or add the food manually.');
+    }catch{
+      if(request===searchRequest)searchMessage('Food search unavailable. Try another term or add the food manually.');
+    }
+  },180);
 };
-
 // ---- Draft, portion, and meal selection
 function addFood(food){
   sourcePanel=currentPanel;
@@ -929,7 +983,7 @@ function addFood(food){
   stopCam();
   stopLabelCam();
   byId('pName').textContent=food.name;
-  byId('pInfo').textContent=[food.brand,nutritionText(food)+' per 100 g'].filter(Boolean).join(' · ');
+  byId('pInfo').textContent=[food.brand,food.source,nutritionText(food)+' per 100 g'].filter(Boolean).join(' · ');
   byId('pGrams').value=100;
   byId('portionSave').textContent=saveLabel();
   showPanel('portion');
@@ -981,13 +1035,11 @@ function finishDraft(entry,canGoBack=true){
   showPanel('meal');
   if(!canGoBack)byId('sheetBack').hidden=true;
 }
-function commitEntry(mealId,entry){
+async function commitEntry(mealId,entry){
   if(!sheet.classList.contains('show'))return;
-  const meals=day();
-  (meals[mealId]??=[]).push(entry);
-  save();
+  const date=curDate;
+  if(!await updateDiary(next=>mealEntries(next,date,mealId).push(entry)))return;
   closeSheet();
-  render();
   const mealName=MEALS.find(meal=>meal.id===mealId).name;
   document.querySelector('.add-btn[data-m="'+mealId+'"]').focus({preventScroll:true});
   toast('Added to '+mealName);
@@ -1026,8 +1078,9 @@ byId('manualSave').onclick=()=>{
 let editing;
 byId('editMeal').replaceChildren(...MEALS.map(meal=>new Option(meal.name,meal.id)));
 function openEdit(button){
+  if(diaryBusy)return;
   const list=day()[button.dataset.m],index=Number(button.dataset.i),entry=list[index];
-  editing={list,index,entry,date:curDate,meal:button.dataset.m};
+  editing={index,entry,date:curDate,meal:button.dataset.m,revision:diaryRevision};
   openDialog('Edit food');
   byId('editName').value=entry.name;
   byId('editMeal').value=editing.meal;
@@ -1037,8 +1090,8 @@ function openEdit(button){
   byId('editAmount').value=unit?entry.qty:'';
   showPanel('edit');
 }
-byId('editSave').onclick=()=>{
-  const {list,index,entry,meal}=editing;
+byId('editSave').onclick=async()=>{
+  const {index,entry,meal,date,revision}=editing;
   const name=byId('editName').value.trim(),target=byId('editMeal').value;
   if(!name){toast('Enter a food name');return;}
   const quantity=byId('editAmountWrap').hidden?entry.qty:nutrient(byId('editAmount').value);
@@ -1046,38 +1099,36 @@ byId('editSave').onclick=()=>{
   const updated={...entry,name,qty:quantity};
   if(entry.grams)updated.grams=quantity;
   if(entry.servings)updated.servings=quantity;
-  if(meal===target)list[index]=updated;
-  else{
-    list.splice(index,1);
-    (day()[target]??=[]).push(updated);
-  }
-  save();
+  if(!await updateDiary(next=>{
+    const list=mealEntries(next,date,meal);
+    if(meal===target)list[index]=updated;
+    else{
+      list.splice(index,1);
+      mealEntries(next,date,target).push(updated);
+    }
+  },revision))return;
   closeSheet();
-  render();
   document.querySelector('.add-btn[data-m="'+target+'"]').focus({preventScroll:true});
   toast('Food updated');
 };
-byId('editRemove').onclick=()=>{
-  const {list,index,entry}=editing;
-  list.splice(index,1);
-  save();
+byId('editRemove').onclick=async()=>{
+  const {index,entry,date,meal,revision}=editing;
+  if(!await updateDiary(next=>mealEntries(next,date,meal).splice(index,1),revision))return;
   closeSheet();
-  render();
   byId('fabAdd').focus({preventScroll:true});
-  toast('Food removed',()=>{
-    list.splice(Math.min(index,list.length),0,entry);
-    save();
-    render();
+  toast('Food removed',async()=>{
+    const restored=await updateDiary(next=>{
+      const list=mealEntries(next,date,meal);
+      list.splice(Math.min(index,list.length),0,entry);
+    });
+    if(restored)toast('Food restored');
+    return restored;
   });
 };
-byId('editGoal').onclick=()=>{
+byId('editGoal').onclick=async()=>{
   const goal=nutrient(prompt('Daily calorie goal (kcal)',db.goal));
-  if(!(goal>=1))return;
-  db.goal=Math.round(goal);
-  save();
-  render();
+  if(goal>=1)await updateDiary(next=>{next.goal=Math.round(goal);});
 };
-
 
 // ---- Portable backups
 const backupFormat='meallog-backup';
@@ -1252,19 +1303,285 @@ byId('backupFile').onchange=async event=>{
     if(request===backupRead)byId('backupStatus').textContent=error.message;
   }
 };
-byId('backupRestore').onclick=()=>{
+byId('backupRestore').onclick=async()=>{
   if(!stagedBackup)return;
   const next=stagedBackup.payload;
-  try{localStorage.setItem(KEY,JSON.stringify(next));}
-  catch{byId('backupStatus').textContent='Could not restore the backup. Your current diary is still in place.';return;}
-  db=next;
+  if(!await updateDiary((draft,store)=>store(next))){
+    byId('backupStatus').textContent='Could not restore the backup. Your current diary is still in place.';
+    return;
+  }
   clearBackupPreview();
-  render();
   byId('backupStatus').textContent='Backup restored.';
   byId('backupChoose').focus();
 };
 
-render();
+// ---- IndexedDB diary and food catalog
+const databaseName='meallog';
+function openStorage(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(databaseName,1);
+    request.onupgradeneeded=()=>{
+      const connection=request.result;
+      connection.createObjectStore('diary');
+      const foods=connection.createObjectStore('foods',{keyPath:'id'});
+      foods.createIndex('barcode','barcode');
+      foods.createIndex('words','words',{multiEntry:true});
+      connection.createObjectStore('settings');
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>{byId('storageStatus').textContent='Close older MealLog tabs to open the diary.';};
+  });
+}
+function transactionResult(transaction){
+  return new Promise((resolve,reject)=>{
+    transaction.oncomplete=resolve;
+    transaction.onabort=()=>reject(transaction.error||new Error('Storage transaction cancelled'));
+  });
+}
+function requestResult(request){
+  return new Promise((resolve,reject)=>{
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+async function initializeDiary(){
+  const connection=await openStorage();
+  const transaction=connection.transaction('diary','readwrite');
+  const complete=transactionResult(transaction);
+  const store=transaction.objectStore('diary');
+  let record, migrationError;
+  store.get('journal').onsuccess=event=>{
+    record=event.target.result;
+    if(record)return;
+    let legacy;
+    try{
+      const text=localStorage.getItem(KEY);
+      legacy=text===null?{goal:2000,days:{}}:JSON.parse(text);
+      if(backupObject(legacy)&&legacy.goal===undefined)legacy.goal=2000;
+      validateBackup(legacy);
+    }catch(error){
+      migrationError=error;
+      transaction.abort();
+      return;
+    }
+    record={revision:0,data:legacy};
+    store.add(record,'journal');
+  };
+  try{await complete;}
+  catch(error){connection.close();throw migrationError||error;}
+  storageConnection=connection;
+  diaryRevision=record.revision;
+  db=record.data;
+  connection.onversionchange=()=>{
+    connection.close();
+    storageConnection=null;
+    byId('storageStatus').hidden=false;
+    byId('storageStatus').textContent='Reload MealLog to reconnect to your diary.';
+  };
+}
+async function updateDiary(change,expectedRevision=diaryRevision){
+  if(!storageConnection||diaryBusy)return false;
+  diaryBusy=true;
+  let updated, conflict;
+  try{
+    const transaction=storageConnection.transaction('diary','readwrite');
+    const complete=transactionResult(transaction);
+    const store=transaction.objectStore('diary');
+    store.get('journal').onsuccess=event=>{
+      const record=event.target.result;
+      if(!record||record.revision!==expectedRevision){
+        conflict=record;
+        transaction.abort();
+        return;
+      }
+      let next=record.data;
+      try{
+        change(next,replacement=>{next=replacement;});
+        updated={revision:record.revision+1,data:next};
+        store.put(updated,'journal');
+      }catch{transaction.abort();}
+    };
+    await complete;
+    diaryRevision=updated.revision;
+    db=updated.data;
+    render();
+    return true;
+  }catch{
+    if(conflict){
+      diaryRevision=conflict.revision;
+      db=conflict.data;
+      if(sheet.classList.contains('show'))closeSheet();
+      render();
+      toast('The diary changed in another tab. Review it and try again.');
+    }else toast('Could not save to this device. Your diary was not changed.');
+    return false;
+  }finally{diaryBusy=false;}
+}
+
+function foodWords(text){
+  return [...new Set(text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[])];
+}
+function canonicalBarcode(value){
+  const code=String(value??'').trim();
+  return /^\d{8}$|^\d{12,14}$/.test(code)?code.padStart(14,'0'):code;
+}
+function offCatalogFood(product){
+  const name=String(product.product_name||product.product_name_en||product.generic_name||'').trim();
+  const code=canonicalBarcode(product.code||product._id);
+  if(!name||!code||!backupObject(product.nutriments))return null;
+  return catalogFood('off:'+code,name,String(product.brands||''),code,'Open Food Facts',nut(product.nutriments));
+}
+function usdaCatalogFood(food){
+  const name=String(food.description||'').trim();
+  if(!name||!food.fdcId||!Array.isArray(food.foodNutrients))return null;
+  const values=new Map();
+  for(const item of food.foodNutrients){
+    if(!item||typeof item!=='object')continue;
+    const id=Number(item.nutrient?.id??item.nutrientId);
+    const value=nutrient(item.amount??item.value);
+    if(value!==null)values.set(id,value);
+  }
+  const energy=values.get(1062);
+  return catalogFood('usda:'+food.fdcId,name,String(food.brandOwner||food.brandName||''),
+    canonicalBarcode(food.gtinUpc),'USDA FoodData Central',{
+      kcal:values.get(1008)??values.get(2048)??values.get(2047)??(energy===undefined?null:energy/4.184),
+      pro:values.get(1003)??null,carb:values.get(1005)??null,fat:values.get(1004)??null
+    });
+}
+function catalogFood(id,name,brand,barcode,source,values){
+  if(backupNutrients.every(key=>values[key]===null))return null;
+  return {id,name,brand,barcode,source,...values,words:foodWords(name+' '+brand)};
+}
+function readCatalogRows(text,isLines){
+  if(isLines)return text.split(/\r?\n/).filter(line=>line.trim()).map(line=>JSON.parse(line));
+  const data=JSON.parse(text);
+  if(Array.isArray(data))return data;
+  for(const key of ['FoundationFoods','SRLegacyFoods','BrandedFoods','SurveyFoods','ExperimentalFoods','products','foods']){
+    if(Array.isArray(data?.[key]))return data[key];
+  }
+  return [data];
+}
+function catalogStore(mode='readonly'){
+  return storageConnection.transaction('foods',mode);
+}
+async function catalogCount(){
+  const count=await requestResult(catalogStore().objectStore('foods').count());
+  byId('catalogStatus').textContent=numbers.format(count)+' foods on this device.';
+}
+async function lookupLocalBarcode(code){
+  const key=canonicalBarcode(code);
+  if(!key)return null;
+  return requestResult(catalogStore().objectStore('foods').index('barcode').get(key));
+}
+async function searchLocalFoods(query){
+  const words=foodWords(query);
+  if(!words.length)return [];
+  const prefix=words.reduce((longest,word)=>word.length>longest.length?word:longest,'');
+  const index=catalogStore().objectStore('foods').index('words');
+  const items=new Map();
+  return new Promise((resolve,reject)=>{
+    const request=index.openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const cursor=request.result;
+      if(!cursor||items.size>=20){resolve([...items.values()]);return;}
+      const food=cursor.value;
+      if(words.every(word=>food.words.some(token=>token.startsWith(word))))items.set(food.id,food);
+      cursor.continue();
+    };
+  });
+}
+byId('catalogChoose').onclick=()=>byId('catalogFile').click();
+byId('catalogFile').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file||!storageConnection)return;
+  byId('catalogChoose').disabled=true;
+  byId('catalogStatus').textContent='Reading food catalog…';
+  try{
+    if(file.size>25*1024*1024)throw new Error('Choose a food extract under 25 MB.');
+    const text=(await file.text()).replace(/^\uFEFF/,'');
+    let rows;
+    try{rows=readCatalogRows(text,/\.(?:jsonl|ndjson)$/i.test(file.name));}
+    catch{throw new Error('Could not parse this JSON or JSON Lines file.');}
+    const foods=new Map();
+    for(const row of rows){
+      if(!backupObject(row))continue;
+      const food=row.fdcId?usdaCatalogFood(row):offCatalogFood(row);
+      if(food)foods.set(food.id,food);
+    }
+    if(!foods.size)throw new Error('No supported USDA or Open Food Facts records with nutrition values were found.');
+    const transaction=catalogStore('readwrite');
+    const complete=transactionResult(transaction);
+    const store=transaction.objectStore('foods');
+    for(const food of foods.values())store.put(food);
+    await complete;
+    await catalogCount();
+    byId('catalogStatus').textContent+=' '+numbers.format(foods.size)+' foods added or updated.';
+    if(byId('searchInput').value)byId('searchInput').dispatchEvent(new Event('input'));
+  }catch(error){
+    byId('catalogStatus').textContent=error.message||'Could not import the food catalog.';
+  }finally{byId('catalogChoose').disabled=false;}
+};
+byId('onlineFood').onchange=async event=>{
+  const allowed=event.target.checked;
+  try{
+    const transaction=storageConnection.transaction('settings','readwrite');
+    const complete=transactionResult(transaction);
+    transaction.objectStore('settings').put(allowed,'onlineFood');
+    await complete;
+  }catch{
+    event.target.checked=!allowed;
+    toast('Could not save the online lookup setting.');
+  }
+};
+// Values per 100 g, from the listed USDA FoodData Central records.
+const usdaStarterFoods=[
+  [171688, "Apples, raw, with skin", 52.0, 0.26, 13.81, 0.17],
+  [171705, "Avocados, raw", 160.0, 2.0, 8.53, 14.66],
+  [173944, "Bananas, raw", 89.0, 1.09, 22.84, 0.33],
+  [169756, "White long-grain rice, raw", 365.0, 7.13, 79.95, 0.66],
+  [171077, "Chicken breast, skinless, raw", 120.0, 22.5, 0.0, 2.62],
+  [170567, "Almonds", 579.0, 21.15, 21.55, 49.93]
+];
+async function seedStarterFoods(){
+  const transaction=storageConnection.transaction(['foods','settings'],'readwrite');
+  const complete=transactionResult(transaction);
+  const foods=transaction.objectStore('foods');
+  const settings=transaction.objectStore('settings');
+  settings.get('usdaStarterV1').onsuccess=event=>{
+    if(event.target.result)return;
+    for(const [fdcId,name,kcal,pro,carb,fat] of usdaStarterFoods){
+      const id='usda:'+fdcId;
+      foods.get(id).onsuccess=event=>{
+        if(!event.target.result)foods.add(catalogFood(id,name,'','','USDA FoodData Central',{kcal,pro,carb,fat}));
+      };
+    }
+    settings.put(true,'usdaStarterV1');
+  };
+  await complete;
+}
+async function startMealLog(){
+  try{
+    await initializeDiary();
+    render();
+    await seedStarterFoods();
+    byId('storageStatus').hidden=true;
+    const settings=storageConnection.transaction('settings','readonly').objectStore('settings');
+    byId('onlineFood').checked=(await requestResult(settings.get('onlineFood')))===true;
+    await catalogCount();
+  }catch{
+    const available=!!storageConnection;
+    byId('storageStatus').hidden=false;
+    byId('storageStatus').textContent=available?'Could not read catalog preferences. Your diary is available.':
+      'Could not open or migrate your diary. Your existing data has not been overwritten.';
+    if(!available){
+      for(const id of ['fabAdd','homeScan','editGoal','backupJson','backupCsv','backupChoose','catalogChoose','onlineFood'])byId(id).disabled=true;
+    }
+  }
+}
+startMealLog();
 </script>
 </body>
 </html>

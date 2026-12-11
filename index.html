@@ -213,10 +213,16 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <button class="text-btn today-jump" id="jumpToday" hidden>Back to today</button>
 </header>
 <main class="diary">
-  <p class="scanmsg" id="storageStatus" role="status">Opening local diary…</p>
+  <p class="scanmsg" id="storageStatus" role="status">Opening your diary…</p>
   <div class="backup-actions storage-recovery" id="storageRecovery" hidden>
     <button class="text-btn" id="legacyExport" hidden>Export original diary</button>
-    <button class="text-btn" id="retryStorage" hidden>Retry storage</button>
+    <button class="text-btn" id="retryStorage" hidden>Reload MealLog</button>
+    <button class="text-btn" id="startFresh" hidden>Start a separate diary</button>
+  </div>
+  <div class="backup-review" id="freshReview" hidden>
+    <p>This starts an empty diary on this device. MealLog saves a copy of the unreadable diary that you can export.</p>
+    <button class="text-btn" id="confirmFresh">Start empty diary</button>
+    <button class="text-btn" id="cancelFresh">Cancel</button>
   </div>
   <section class="calendar" aria-label="Diary dates">
     <div class="calendar-head">
@@ -246,9 +252,9 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <details class="diary-detail" id="recoveryReview" hidden>
     <summary>Review recovered entries <span id="recoveryCount"></span></summary>
     <div class="backup-panel">
-      <p>These records are saved separately and excluded from your totals until you assign a date and meal.</p>
+      <p>MealLog saves these entries separately. To count one in your totals, choose its date and meal.</p>
       <div id="recoveredEntries"></div>
-      <button class="text-btn" id="exportRecovery">Export records for review</button>
+      <button class="text-btn" id="exportRecovery">Export entries for review</button>
     </div>
   </details>
   <div class="diary-section-head"><h2>Food diary</h2><span id="entryCount"></span></div>
@@ -264,27 +270,27 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <details class="diary-detail" id="foodCatalog">
     <summary>Local food catalog</summary>
     <div class="backup-panel">
-      <p>Includes six USDA staple foods. Import a USDA FoodData Central JSON extract or an Open Food Facts JSON or JSON Lines extract, up to 25 MB per file.</p>
+      <p>MealLog includes six USDA foods. Import a JSON file from USDA FoodData Central or a JSON or JSON Lines file from Open Food Facts. Each file can be up to 25 MB.</p>
       <label for="catalogFile">Import foods</label>
       <input type="file" id="catalogFile" disabled>
       <p id="catalogStatus" role="status"></p>
-      <label><input type="checkbox" id="onlineFood"> Allow Open Food Facts online lookup</label>
+      <label><input type="checkbox" id="onlineFood"> Search Open Food Facts online if no local match</label>
     </div>
   </details>
   <details class="diary-detail" id="backupSection">
     <summary>Backups</summary>
     <div class="backup-panel">
-      <p>Use JSON to back up your diary and calorie goal. CSV also opens in a spreadsheet.</p>
+      <p>Back up your diary and calorie goal as JSON. Use CSV to open the data in a spreadsheet.</p>
       <div class="backup-actions">
         <button class="text-btn" id="backupJson">Export JSON</button>
         <button class="text-btn" id="backupCsv">Export CSV</button>
-        <button class="text-btn" id="backupChoose">Import file</button>
+        <button class="text-btn" id="backupChoose">Import backup</button>
       </div>
       <input id="backupFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
       <p id="backupStatus" role="status"></p>
       <div class="backup-review" id="backupReview" hidden>
         <p id="backupPreview"></p>
-        <p>This replaces the diary and calorie goal on this device. Export a backup first if you want to keep your current log.</p>
+        <p>If you want to keep a copy of your current diary, export it first. This backup replaces your diary and calorie goal on this device.</p>
         <button class="big-btn" id="backupRestore">Replace with backup</button>
         <button class="text-btn" id="backupCancel">Cancel import</button>
       </div>
@@ -300,7 +306,7 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="grab"></div>
-  <div class="sheet-head"><button id="sheetBack" hidden>Back</button><h3 id="sheetTitle" tabindex="-1">Add Food</h3><button id="sheetClose">Cancel</button></div>
+  <div class="sheet-head"><button id="sheetBack" hidden>Back</button><h3 id="sheetTitle" tabindex="-1">Add food</h3><button id="sheetClose">Cancel</button></div>
   <div class="sheet-date" id="sheetDate"></div>
   <div class="seg" id="modeSeg">
     <button data-mode="scan" class="on">Scan</button>
@@ -310,7 +316,7 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 
   <div class="panel on" id="panel-scan">
     <div class="cam-wrap" id="scanPreview" hidden><video id="cam" playsinline muted></video><div class="reticle"></div></div>
-    <div class="scanmsg" id="scanMsg" role="status" aria-atomic="true">Start the camera to scan a barcode.</div>
+    <div class="scanmsg" id="scanMsg" role="status" aria-atomic="true">Tap Start camera to scan a barcode.</div>
     <button class="big-btn" id="startScan">Start camera</button>
     <div class="scan-actions" id="scanActions">
       <button class="text-btn" id="scanPhotoButton">Take photo</button>
@@ -324,16 +330,16 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
       <button class="big-btn" type="submit">Look up barcode</button>
     </form>
     <div class="scan-actions" id="scanLookupActions" hidden>
-      <button class="text-btn" id="scanRetryLookup" hidden>Retry lookup</button>
+      <button class="text-btn" id="scanRetryLookup" hidden>Look up barcode again</button>
       <button class="text-btn" id="scanLabel">Scan nutrition label</button>
-      <button class="text-btn" id="scanManual">Manual entry</button>
+      <button class="text-btn" id="scanManual">Enter food manually</button>
     </div>
-    <div class="hint">Barcodes are checked against your local food catalog first.</div>
+    <div class="hint">MealLog checks the food catalog on this device first.</div>
   </div>
 
   <div class="panel" id="panel-search">
     <input class="searchbar" id="searchInput" aria-label="Search foods" placeholder="Search foods (e.g. greek yogurt)" autocomplete="off">
-    <div id="searchResults"><div class="hint">Search imported foods by name or brand.</div></div>
+    <div id="searchResults"><div class="hint">Search by food name or brand.</div></div>
   </div>
 
   <div class="panel" id="panel-manual">
@@ -345,19 +351,19 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
         <div><label for="fCarb">Carbs (g)</label><input id="fCarb" type="number" inputmode="decimal" min="0" step="any" aria-describedby="fCarbStatus"><small class="field-status" id="fCarbStatus"></small></div>
         <div><label for="fFat">Fat (g)</label><input id="fFat" type="number" inputmode="decimal" min="0" step="any" aria-describedby="fFatStatus"><small class="field-status" id="fFatStatus"></small></div>
       </div>
-      <label for="labelBasis">Nutrition values are for</label><select id="labelBasis"><option value="portion">Amount eaten</option><option value="serving">One serving</option><option value="100g">100 g</option></select>
+      <label for="labelBasis">These nutrition values are for</label><select id="labelBasis"><option value="portion">Amount eaten</option><option value="serving">One serving</option><option value="100g">100 g</option></select>
       <div id="servingWrap" hidden><label for="servingCount">Servings eaten</label><input id="servingCount" type="number" min="0" step="any" inputmode="decimal" value="1"></div>
       <div class="cam-wrap" id="labelCamWrap" style="display:none;margin-top:12px"><video id="labelCam" playsinline muted></video><div class="reticle"></div></div>
-      <div class="hint" id="labelCamHint" style="display:none;padding:0 0 4px">Line the label up in the frame, then tap Read label.</div>
+      <div class="hint" id="labelCamHint" style="display:none;padding:0 0 4px">Fit the label inside the frame. Tap Read label.</div>
       <button class="big-btn" id="labelScan" style="background:var(--lunch)">Scan nutrition label</button>
       <div class="scanmsg" id="labelMsg" role="status"></div>
-      <button class="big-btn" id="manualSave" style="background:var(--green)">Add to Log</button>
+      <button class="big-btn" id="manualSave" style="background:var(--green)">Add to diary</button>
     </div>
   </div>
 
   <div class="panel" id="panel-portion">
     <div class="food-preview"><div class="n" id="pName"></div><div class="s" id="pInfo"></div></div>
-    <label for="pGrams" style="display:block;font-size:13px;font-weight:600;color:var(--secondary);margin:14px 0 5px;text-align:center">How much did you eat? (grams)</label>
+    <label for="pGrams" style="display:block;font-size:13px;font-weight:600;color:var(--secondary);margin:14px 0 5px;text-align:center">Amount eaten (grams)</label>
     <div class="portion-row">
       <button id="pMinus" aria-label="Subtract 25 grams">−</button><input id="pGrams" type="number" inputmode="decimal" value="100"><button id="pPlus" aria-label="Add 25 grams">＋</button>
     </div>
@@ -455,7 +461,7 @@ function render(){
     tk+=mk;
     const el=document.createElement('div');el.className='meal';
     el.innerHTML=`<div class="meal-head"><h2><span class="dot" style="background:${m.color}"></span>${m.name}</h2><span class="kcal">${items.some(it=>it.kcal==null)?'Known: ':''}${Math.round(mk)} kcal</span><button class="add-btn" data-m="${m.id}" aria-label="Add food to ${m.name}">＋ Add</button></div>`
-      +(items.length?items.map((it,i)=>`<div class="item"><div class="name">${esc(it.name)}${it.grams?` <span class="sub">${it.grams} g</span>`:it.servings?` <span class="sub">${it.servings} serving${it.servings===1?'':'s'}</span>`:''}</div><div class="right"><span class="kcal">${it.kcal==null?'Unknown kcal':Math.round(it.kcal*it.qty)}</span><button class="item-action" aria-label="Edit ${esc(it.name)}" data-m="${m.id}" data-i="${i}">Edit</button></div></div>`).join('')
+      +(items.length?items.map((it,i)=>`<div class="item"><div class="name">${esc(it.name)}${it.grams?` <span class="sub">${it.grams} g</span>`:it.servings?` <span class="sub">${it.servings} serving${it.servings===1?'':'s'}</span>`:''}</div><div class="right"><span class="kcal">${it.kcal==null?'Calories unknown':Math.round(it.kcal*it.qty)}</span><button class="item-action" aria-label="Edit ${esc(it.name)}" data-m="${m.id}" data-i="${i}">Edit</button></div></div>`).join('')
       :'');
     box.appendChild(el);
   });
@@ -514,7 +520,7 @@ function renderCalendar(){
 }
 function renderBudget(total,incomplete){
   const difference=db.goal-total, over=Math.round(total)>Math.round(db.goal);
-  byId('budgetLabel').textContent=over?'Over calorie goal':incomplete?'Up to this much left':'Calories left';
+  byId('budgetLabel').textContent=over?'Over calorie goal':incomplete?'Calories left (at most)':'Calories left';
   byId('remainingCalories').textContent=numbers.format(Math.abs(difference));
   byId('ringKcal').textContent=(incomplete?'≥':'')+Math.round(total);
   byId('ringGoal').textContent=numbers.format(db.goal)+' kcal goal';
@@ -589,7 +595,7 @@ function openSheet(meal,mode='scan'){
   pending=null;
   sourcePanel=null;
   resetManual();
-  openDialog(meal?'Add to '+MEALS.find(item=>item.id===meal).name:'Add Food');
+  openDialog(meal?'Add to '+MEALS.find(item=>item.id===meal).name:'Add food');
   if(mode!=='recent')showPanel(mode);
 }
 function closeSheet(){
@@ -686,13 +692,13 @@ function resetScanner(){
   byId('scanActions').hidden=false;
   byId('startScan').hidden=false;
   byId('startScan').textContent='Start camera';
-  scannerStatus('Start the camera to scan a barcode.');
+  scannerStatus('Tap Start camera to scan a barcode.');
 }
 function scanRecovery(message,{lookup=false,retryLookup=false}={}){
   stopCam();
   byId('scanActions').hidden=false;
   byId('startScan').hidden=false;
-  byId('startScan').textContent='Retry live scan';
+  byId('startScan').textContent='Scan again';
   byId('scanLookupActions').hidden=!lookup;
   byId('scanRetryLookup').hidden=!retryLookup;
   scannerStatus(message);
@@ -718,7 +724,7 @@ function barcodeReader(zxing){
 }
 async function startScan(){
   const attempt=beginScanOperation('Starting camera…');
-  scanDeadline=setTimeout(()=>scanRecovery('Camera did not start. Retry or take a photo.'),10000);
+  scanDeadline=setTimeout(()=>scanRecovery('The camera did not start. Scan again or take a photo.'),10000);
   const video=byId('cam');
   try{
     const camera=await navigator.mediaDevices.getUserMedia({
@@ -730,14 +736,14 @@ async function startScan(){
     byId('scanPreview').hidden=false;
     await video.play();
   }catch{
-    if(attemptIsCurrent(attempt))scanRecovery('Camera unavailable. Check camera permission, take a photo, or search.');
+    if(attemptIsCurrent(attempt))scanRecovery('MealLog could not open the camera. Check camera access, take a photo, or search for the food.');
     return;
   }
   if(!attemptIsCurrent(attempt))return;
   clearTimeout(scanDeadline);
-  scannerStatus('Looking for a barcode… Keep the whole barcode inside the guide.');
-  scanHint=setTimeout(()=>scannerStatus('Still looking. Hold steady, move slightly farther away, or tilt the package to reduce glare.'),3000);
-  scanDeadline=setTimeout(()=>scanRecovery('No barcode read yet. Retry live scan, take a photo, or search.'),7000);
+  scannerStatus('Looking for a barcode… Fit the whole barcode inside the guide.');
+  scanHint=setTimeout(()=>scannerStatus('Still looking. Hold steady or move back a little. If there is glare, tilt the package.'),3000);
+  scanDeadline=setTimeout(()=>scanRecovery('MealLog could not read the barcode. Scan again, take a photo, or search for the food.'),7000);
   let detector=nativeDetector(), reader;
   const tick=async()=>{
     if(!attemptIsCurrent(attempt))return;
@@ -749,7 +755,7 @@ async function startScan(){
       if(!reader){
         try{reader=barcodeReader(await loadZXing());}
         catch{
-          if(attemptIsCurrent(attempt))scanRecovery('Barcode decoder unavailable. Enter the barcode or search.');
+          if(attemptIsCurrent(attempt))scanRecovery('The scanner did not load. Enter the barcode or search for the food.');
           return;
         }
       }
@@ -764,8 +770,8 @@ async function startScan(){
   await tick();
 }
 async function decodePhoto(file){
-  const attempt=beginScanOperation('Reading barcode from photo…');
-  scanDeadline=setTimeout(()=>scanRecovery('Photo took too long to read. Try another photo or enter the barcode.'),14000);
+  const attempt=beginScanOperation('Reading the barcode in your photo…');
+  scanDeadline=setTimeout(()=>scanRecovery('Reading the photo took too long. Take another photo or enter the barcode.'),14000);
   const url=URL.createObjectURL(file);
   try{
     const image=new Image();
@@ -783,10 +789,10 @@ async function decodePhoto(file){
     }
     if(attemptIsCurrent(attempt)){
       if(code)lookupBarcode(code);
-      else scanRecovery('No barcode read from the photo. Try another photo or enter the digits.');
+      else scanRecovery('MealLog could not read the barcode in your photo. Take another photo or enter the digits.');
     }
   }catch{
-    if(attemptIsCurrent(attempt))scanRecovery('Could not read the photo. Try a sharper photo or enter the barcode.');
+    if(attemptIsCurrent(attempt))scanRecovery('MealLog could not read the photo. Take a clearer photo or enter the barcode.');
   }finally{URL.revokeObjectURL(url);}
 }
 async function lookupBarcode(code){
@@ -795,33 +801,33 @@ async function lookupBarcode(code){
   const controller=new AbortController();
   lookupController=controller;
   scanDeadline=setTimeout(()=>{
-    scanRecovery('The food database didn’t respond. Retry lookup or search.',{lookup:true,retryLookup:true});
+    scanRecovery('The food database did not respond. Look up the barcode again or search for the food.',{lookup:true,retryLookup:true});
   },10000);
   try{
     const local=await lookupLocalBarcode(code);
     if(!attemptIsCurrent(attempt))return;
     if(local){addFood(local);return;}
     if(!byId('onlineFood').checked){
-      scanRecovery('Barcode not in your local catalog. Scan the nutrition label or enter the food manually.',{lookup:true});
+      scanRecovery('No food on this device matches the barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
       return;
     }
     const response=await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json`,{signal:controller.signal});
     if(!attemptIsCurrent(attempt))return;
     if(response.status===404){
-      scanRecovery('Barcode read, but no product found. Scan the nutrition label or enter the food manually.',{lookup:true});
+      scanRecovery('MealLog found no food for this barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
       return;
     }
     if(!response.ok)throw new Error('Lookup failed');
     const result=await response.json();
     if(!attemptIsCurrent(attempt))return;
     if(result.status!==1||!result.product){
-      scanRecovery('Barcode read, but no product found. Scan the nutrition label or enter the food manually.',{lookup:true});
+      scanRecovery('MealLog found no food for this barcode. Scan the nutrition label or enter the food manually.',{lookup:true});
       return;
     }
     const product=result.product;
     addFood({name:product.product_name||product.generic_name||'Unnamed product',brand:product.brands||'',...nut(product.nutriments),src:'scan'});
   }catch{
-    if(attemptIsCurrent(attempt))scanRecovery('Couldn’t reach the food database. Retry lookup or search.',{lookup:true,retryLookup:true});
+    if(attemptIsCurrent(attempt))scanRecovery('MealLog could not reach the food database. Look up the barcode again or search for the food.',{lookup:true,retryLookup:true});
   }
 }
 byId('startScan').onclick=startScan;
@@ -849,7 +855,7 @@ byId('scanManual').onclick=()=>{stopCam();showPanel('manual');};
 byId('scanLabel').onclick=()=>{stopCam();showPanel('manual');labelScan();};
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&stream&&attemptIsCurrent(scanAttempt)){
-    scanRecovery('Camera paused. Retry live scan when you’re ready.');
+    scanRecovery('The camera paused. Tap Scan again to continue.');
   }
 });
 
@@ -895,7 +901,7 @@ async function labelScan(){
     msg.textContent='Loading label reader…';
     await loadTesseract();
   }catch{
-    if(session===sheetSession){stopLabelCam();msg.textContent='Label reader unavailable. Try again or enter values manually.';}
+    if(session===sheetSession){stopLabelCam();msg.textContent='MealLog could not start the label scan. Try again or enter the values manually.';}
     return;
   }
   if(session!==sheetSession)return;
@@ -914,7 +920,7 @@ async function labelScan(){
       if(session!==sheetSession)return;
       const values=parseLabelNumbers(data.text||'');
       if(Object.values(values).every(value=>value===null)){
-        msg.textContent='Could not read the label. Try better light or enter the values manually.';
+        msg.textContent='MealLog could not read the label. Try more light or enter the values manually.';
         return;
       }
       for(const [key,id] of Object.entries(labelFields)){
@@ -926,9 +932,9 @@ async function labelScan(){
       }
       byId('labelBasis').value='serving';
       byId('labelBasis').onchange();
-      msg.textContent='Compare the values with the label and confirm what the numbers are for.';
+      msg.textContent='Compare the numbers with the label. Choose what they apply to, such as one serving.';
     }catch{
-      if(session===sheetSession)msg.textContent='Read failed. Try again or enter the values manually.';
+      if(session===sheetSession)msg.textContent='MealLog could not read the label. Try again or enter the values manually.';
     }finally{
       if(session===sheetSession)btn.disabled=false;
     }
@@ -970,7 +976,7 @@ byId('searchInput').oninput=event=>{
   const request=++searchRequest;
   clearTimeout(searchTimer);
   const query=event.target.value.trim();
-  if(query.length<2){searchMessage('Search imported foods by name or brand.');return;}
+  if(query.length<2){searchMessage('Search by food name or brand.');return;}
   searchTimer=setTimeout(async()=>{
     searchMessage('Searching local foods…');
     try{
@@ -978,7 +984,7 @@ byId('searchInput').oninput=event=>{
       if(request!==searchRequest)return;
       if(local.length){showFoodResults(local);return;}
       if(!byId('onlineFood').checked){
-        searchMessage('No local matches. Try another name or import foods from Local food catalog.');
+        searchMessage('No foods on this device match. Try another name or open Local food catalog to import foods.');
         return;
       }
       searchMessage('Searching Open Food Facts…');
@@ -995,7 +1001,7 @@ byId('searchInput').oninput=event=>{
       if(results.length)showFoodResults(results);
       else searchMessage('No results. Try another name or add the food manually.');
     }catch{
-      if(request===searchRequest)searchMessage('Food search unavailable. Try another term or add the food manually.');
+      if(request===searchRequest)searchMessage('Search failed. Try another word or add the food manually.');
     }
   },180);
 };
@@ -1035,7 +1041,7 @@ document.querySelectorAll('.grams-chips button').forEach(button=>button.onclick=
 });
 byId('portionSave').onclick=()=>{
   const grams=nutrient(byId('pGrams').value);
-  if(!(grams>0)){toast('Enter a portion greater than zero');byId('pGrams').focus();return;}
+  if(!(grams>0)){toast('Enter more than 0 grams.');byId('pGrams').focus();return;}
   const entry={name:pending.name,qty:grams,grams};
   for(const key of Object.keys(labelFields))entry[key]=pending[key]===null?null:pending[key]/100;
   finishDraft(entry);
@@ -1071,7 +1077,7 @@ byId('labelScan').onclick=labelScan;
 function syncManualBasis(){
   const basis=byId('labelBasis').value;
   byId('servingWrap').hidden=basis!=='serving';
-  byId('manualSave').textContent=basis==='100g'?'Set portion':saveLabel();
+  byId('manualSave').textContent=basis==='100g'?'Set amount':saveLabel();
 }
 byId('labelBasis').onchange=syncManualBasis;
 byId('manualSave').onclick=()=>{
@@ -1080,7 +1086,7 @@ byId('manualSave').onclick=()=>{
   const values={};
   for(const [key,id] of Object.entries(labelFields)){
     const field=byId(id);
-    if(!field.validity.valid){toast('Enter a non-negative number or leave the field blank');field.focus();return;}
+    if(!field.validity.valid){toast('Enter 0 or a positive number. You can also leave this field blank.');field.focus();return;}
     values[key]=nutrient(field.value);
   }
   const basis=byId('labelBasis').value;
@@ -1090,7 +1096,7 @@ byId('manualSave').onclick=()=>{
   }
   if(basis==='serving'){
     const servings=nutrient(byId('servingCount').value);
-    if(!(servings>0)){toast('Enter a serving amount greater than zero');byId('servingCount').focus();return;}
+    if(!(servings>0)){toast('Enter more than 0 servings.');byId('servingCount').focus();return;}
     finishDraft({name,...values,qty:servings,servings});
     return;
   }
@@ -1118,7 +1124,7 @@ byId('editSave').onclick=async()=>{
   const name=byId('editName').value.trim(),target=byId('editMeal').value;
   if(!name){toast('Enter a food name');return;}
   const quantity=byId('editAmountWrap').hidden?entry.qty:nutrient(byId('editAmount').value);
-  if(!(quantity>0)){toast('Enter an amount greater than zero');return;}
+  if(!(quantity>0)){toast('Enter an amount above 0.');return;}
   const updated={...entry,name,qty:quantity};
   if(entry.grams)updated.grams=quantity;
   if(entry.servings)updated.servings=quantity;
@@ -1160,19 +1166,21 @@ const backupNutrients=['kcal','pro','carb','fat'];
 const backupColumns=['record','version','date','meal','name','kcal','protein_g','carbs_g','fat_g','quantity','grams','servings','calorie_goal'];
 const validMeals=new Set(MEALS.map(meal=>meal.id));
 let stagedBackup=null, backupRead=0;
-function backupCheck(condition,message='The file contains invalid diary data.'){
+function backupCheck(condition,message='This file contains diary data that MealLog cannot use.'){
   if(!condition)throw new Error(message);
 }
 function backupObject(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
 function backupNumber(value){return typeof value==='number'&&Number.isFinite(value)&&value>=0;}
 function backupDate(date){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
-  const parsed=new Date(date+'T12:00:00Z');
-  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date;
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const [year,month,day]=date.split('-').map(Number);
+  const february=year%4===0&&(year%100!==0||year%400===0)?29:28;
+  const lengths=[31,february,31,30,31,30,31,31,30,31,30,31];
+  return year>=1&&month>=1&&month<=12&&day>=1&&day<=lengths[month-1];
 }
 function validateBackup(payload){
   backupCheck(backupObject(payload));
-  backupCheck(backupNumber(payload.goal)&&payload.goal>=1,'The calorie goal is missing or invalid.');
+  backupCheck(backupNumber(payload.goal)&&payload.goal>=1,'The backup has no usable calorie goal.');
   backupCheck(payload.days===undefined||backupObject(payload.days));
   let count=0, loggedDays=0;
   for(const [date,meals] of Object.entries(payload.days||{})){
@@ -1315,7 +1323,7 @@ byId('backupFile').onchange=async event=>{
   const request=backupRead;
   byId('backupStatus').textContent='Checking backup…';
   try{
-    backupCheck(file.size<=10*1024*1024,'Choose a backup smaller than 10 MB.');
+    backupCheck(file.size<=10*1024*1024,'Choose a backup file up to 10 MB.');
     const text=(await file.text()).replace(/^\uFEFF/,'');
     if(request!==backupRead)return;
     const backup=/\.csv$/i.test(file.name)||file.type==='text/csv'?readBackupCsv(text):readBackupJson(text);
@@ -1334,7 +1342,7 @@ byId('backupRestore').onclick=async()=>{
   if(!stagedBackup)return;
   const next=stagedBackup.payload;
   if(!await updateDiary((draft,store)=>store(next),diaryRevision,{recover:true})){
-    byId('backupStatus').textContent='Could not restore this backup. No diary changes were saved.';
+    byId('backupStatus').textContent='MealLog could not restore this backup. Your diary did not change.';
     return;
   }
   setDiaryReady(true);
@@ -1477,7 +1485,15 @@ function recoverDiaryData(raw){
 }
 function migrateLegacyDiary(text){
   if(text===null)return {data:{goal:2000,days:{}},adjusted:false};
-  return recoverDiaryData(JSON.parse(text));
+  const raw=JSON.parse(text.replace(/^\uFEFF/,''));
+  if(backupObject(raw)&&raw.format===backupFormat&&raw.version===backupVersion){
+    return {...recoverDiaryData(raw.data),adjusted:true};
+  }
+  if(backupObject(raw)&&raw.days===undefined&&Object.keys(raw).some(backupDate)){
+    const days=Object.fromEntries(Object.entries(raw).filter(([key])=>backupDate(key)));
+    return {...recoverDiaryData({...raw,days}),adjusted:true};
+  }
+  return recoverDiaryData(raw);
 }
 let archivedDiary=null;
 function renderRecoveryReview(){
@@ -1490,7 +1506,7 @@ function renderRecoveryReview(){
     const container=document.createElement('div'),caption=document.createElement('p');
     container.className='recovered-row';
     const entry=recoverEntry(row?.record);
-    caption.textContent=entry?entry.name:'Record requires manual review';
+    caption.textContent=entry?entry.name:'This entry needs review';
     container.append(caption);
     if(entry){
       const controls=document.createElement('div'),dateLabel=document.createElement('label'),mealLabel=document.createElement('label');
@@ -1507,7 +1523,7 @@ function renderRecoveryReview(){
       const revision=diaryRevision;
       save.onclick=async()=>{
         if(!backupDate(date.value)||!validMeals.has(meal.value)){
-          toast('Choose a diary date and meal.');
+          toast('Choose a date and meal.');
           return;
         }
         const targetDate=date.value,targetMeal=meal.value;
@@ -1516,7 +1532,7 @@ function renderRecoveryReview(){
           next.recovery.splice(index,1);
         },revision)){
           refreshRecoveryNotice();
-          toast('Recovered entry added to the diary.');
+          toast('Entry added to your diary.');
         }
       };
       controls.append(dateLabel,mealLabel,save);
@@ -1526,7 +1542,7 @@ function renderRecoveryReview(){
   });
   if(records.length>25){
     const note=document.createElement('p');
-    note.textContent='Showing the first 25 records. Export to see all records.';
+    note.textContent='Only the first 25 entries appear here. Export the entries to see them all.';
     list.append(note);
   }
 }
@@ -1535,9 +1551,9 @@ byId('exportRecovery').onclick=()=>{
 };
 function refreshRecoveryNotice(){
   if(db.recovery?.length){
-    showStorageRecovery('Diary ready. Open Review recovered entries to check records that need a date, a meal, or manual review.');
+    showStorageRecovery('Your diary is ready. Open Review recovered entries to check any entries that need a date, a meal, or more information.');
   }else if(archivedDiary!==null){
-    showStorageRecovery('Diary ready. The original copy is available to export.');
+    showStorageRecovery('Your diary is ready. You can export a copy of the original.');
   }else{
     byId('storageStatus').hidden=true;
     byId('storageRecovery').hidden=true;
@@ -1587,13 +1603,14 @@ function setDiaryReady(ready){
   for(const id of ['fabAdd','homeScan','editGoal','backupJson','backupCsv'])byId(id).disabled=!ready;
   byId('backupChoose').disabled=!storageConnection;
 }
-function showStorageRecovery(message,{retry=false}={}){
+function showStorageRecovery(message,{retry=false,allowFresh=false}={}){
   byId('storageStatus').hidden=false;
   byId('storageStatus').textContent=message;
   const hasOriginal=archivedDiary!==null||originalDiary()!==null;
   byId('legacyExport').hidden=!hasOriginal;
   byId('retryStorage').hidden=!retry;
-  byId('storageRecovery').hidden=!hasOriginal&&!retry;
+  byId('startFresh').hidden=!allowFresh;
+  byId('storageRecovery').hidden=!hasOriginal&&!retry&&!allowFresh;
 }
 byId('legacyExport').onclick=()=>{
   const text=archivedDiary??originalDiary();
@@ -1601,6 +1618,49 @@ byId('legacyExport').onclick=()=>{
   downloadBackupFile(text,'application/json','meallog-original-'+todayKey()+'.json');
 };
 byId('retryStorage').onclick=()=>location.reload();
+byId('startFresh').onclick=()=>{
+  byId('freshReview').hidden=false;
+  byId('confirmFresh').focus();
+};
+byId('cancelFresh').onclick=()=>{
+  byId('freshReview').hidden=true;
+  byId('startFresh').focus();
+};
+byId('confirmFresh').onclick=async()=>{
+  if(!storageConnection||diaryReady||diaryBusy)return;
+  const approve=byId('confirmFresh');
+  approve.disabled=true;
+  diaryBusy=true;
+  let original;
+  try{
+    const legacy=originalDiary();
+    const transaction=storageConnection.transaction('diary','readwrite');
+    const complete=transactionResult(transaction);
+    const store=transaction.objectStore('diary');
+    store.get('journal').onsuccess=event=>{
+      const old=event.target.result;
+      const revision=old?.revision??0;
+      if(revision!==diaryRevision){transaction.abort();return;}
+      original=old?JSON.stringify(old.data??old):legacy;
+      if(original===null||original===undefined){transaction.abort();return;}
+      store.put(original,'pre-recovery');
+      store.put({revision:revision+1,data:{goal:2000,days:{}}},'journal');
+    };
+    await complete;
+    archivedDiary=original;
+    await initializeDiary();
+    setDiaryReady(true);
+    byId('freshReview').hidden=true;
+    render();
+    refreshRecoveryNotice();
+    byId('fabAdd').focus({preventScroll:true});
+  }catch{
+    showStorageRecovery('MealLog could not start a separate diary. Reload to check your diary, or export the original.',{retry:true,allowFresh:!diaryReady});
+  }finally{
+    approve.disabled=false;
+    diaryBusy=false;
+  }
+};
 async function updateDiary(change,expectedRevision=diaryRevision,{recover=false}={}){
   if(!storageConnection||diaryBusy||(!diaryReady&&!recover))return false;
   diaryBusy=true;
@@ -1635,8 +1695,8 @@ async function updateDiary(change,expectedRevision=diaryRevision,{recover=false}
       db=conflict.data;
       if(sheet.classList.contains('show'))closeSheet();
       render();
-      toast('The diary changed in another tab. Review it and try again.');
-    }else toast('Could not save to this device. Your diary was not changed.');
+      toast('Your diary changed in another tab. Check the latest entries, then try again.');
+    }else toast('MealLog could not save to this device. Your diary did not change.');
     return false;
   }finally{diaryBusy=false;}
 }
@@ -1719,20 +1779,20 @@ byId('catalogFile').onchange=async event=>{
   event.target.value='';
   if(!file||!storageConnection)return;
   byId('catalogFile').disabled=true;
-  byId('catalogStatus').textContent='Reading food catalog…';
+  byId('catalogStatus').textContent='Reading the food file…';
   try{
-    if(file.size>25*1024*1024)throw new Error('Choose a food extract under 25 MB.');
+    if(file.size>25*1024*1024)throw new Error('Choose a food file up to 25 MB.');
     const text=(await file.text()).replace(/^\uFEFF/,'');
     let rows;
     try{rows=readCatalogRows(text,/\.(?:jsonl|ndjson)$/i.test(file.name));}
-    catch{throw new Error('Could not parse this JSON or JSON Lines file.');}
+    catch{throw new Error('MealLog could not read this JSON or JSON Lines file.');}
     const foods=new Map();
     for(const row of rows){
       if(!backupObject(row))continue;
       const food=row.fdcId?usdaCatalogFood(row):offCatalogFood(row);
       if(food)foods.set(food.id,food);
     }
-    if(!foods.size)throw new Error('No supported USDA or Open Food Facts records with nutrition values were found.');
+    if(!foods.size)throw new Error('MealLog found no supported USDA or Open Food Facts entries with nutrition values.');
     const transaction=catalogStore('readwrite');
     const complete=transactionResult(transaction);
     const store=transaction.objectStore('foods');
@@ -1792,7 +1852,7 @@ async function initializeCatalog(){
     await seedStarterFoods();
     await catalogCount();
   }catch{
-    byId('catalogStatus').textContent='Could not load the starter catalog. You can still try importing a food extract.';
+    byId('catalogStatus').textContent='MealLog could not load the six starter foods. You can still try importing a food file.';
   }
 }
 async function startMealLog(){
@@ -1801,8 +1861,8 @@ async function startMealLog(){
   try{storageConnection=await connectStorage();}
   catch(error){
     const reason=error?.name? ' ('+error.name+')':'';
-    showStorageRecovery('This browser could not open IndexedDB'+reason+'. If available, export the original diary before changing browser settings.',{retry:true});
-    byId('catalogStatus').textContent='Food imports require IndexedDB access.';
+    showStorageRecovery('MealLog could not open IndexedDB, the browser storage for your diary'+reason+'. If available, export the original diary before changing browser settings.',{retry:true});
+    byId('catalogStatus').textContent='To import foods, MealLog needs access to IndexedDB.';
     return;
   }
   setDiaryReady(false);
@@ -1818,7 +1878,8 @@ async function startMealLog(){
     const detail=error instanceof SyntaxError?'The original diary is not valid JSON.':
       error instanceof DOMException?'Browser storage error: '+error.name+'.':
       error?.message||'An unknown error occurred.';
-    showStorageRecovery('Diary migration paused. '+detail+' Export the original if available, or restore a known-good backup.');
+    showStorageRecovery('MealLog could not open your diary. '+detail+' Export the original diary if that option appears. You can also restore a backup.',
+      {retry:true,allowFresh:!!persisted||originalDiary()!==null});
   }
   await catalog;
 }

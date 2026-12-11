@@ -199,6 +199,12 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 #catalogFile{display:block;width:100%;padding-block:4px;color:var(--label);font:inherit}
 #catalogFile::file-selector-button{min-height:44px;margin-right:8px;padding:0 12px;color:var(--action);background:var(--fill);border:0;border-radius:8px;font:inherit;font-weight:700}
 .storage-recovery{justify-content:center}
+
+.recovered-row{padding:10px 0;border-top:1px solid var(--sep)}
+.recovered-row p{overflow-wrap:anywhere}
+.recovered-controls{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.recovered-controls label{display:grid;gap:4px}
+.recovered-controls input,.recovered-controls select{min-height:44px;color:var(--label);background:var(--fill);border:0;border-radius:8px;padding:4px 8px;font:inherit}
 </style>
 </head>
 <body>
@@ -237,6 +243,14 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
       <div><span class="macro-dot fat"></span>Fat <b id="mFat">0 g</b></div>
     </div>
   </section>
+  <details class="diary-detail" id="recoveryReview" hidden>
+    <summary>Review recovered entries <span id="recoveryCount"></span></summary>
+    <div class="backup-panel">
+      <p>These records are saved separately and excluded from your totals until you assign a date and meal.</p>
+      <div id="recoveredEntries"></div>
+      <button class="text-btn" id="exportRecovery">Export records for review</button>
+    </div>
+  </details>
   <div class="diary-section-head"><h2>Food diary</h2><span id="entryCount"></span></div>
   <div id="meals"></div>
   <details class="diary-detail" id="recentSection" hidden>
@@ -452,6 +466,7 @@ function render(){
   byId('entryCount').textContent=count?count+' '+(count===1?'item':'items'):'';
   renderWeekTotals();
   renderRecentFoods();
+  renderRecoveryReview();
   document.getElementById('mProtein').textContent=(incomplete.has('pro')?'≥':'')+Math.round(pro)+'g';
   document.getElementById('mCarbs').textContent=(incomplete.has('carb')?'≥':'')+Math.round(carb)+'g';
   document.getElementById('mFat').textContent=(incomplete.has('fat')?'≥':'')+Math.round(fat)+'g';
@@ -1391,57 +1406,170 @@ function originalDiary(){
   try{return localStorage.getItem(KEY);}
   catch{return null;}
 }
-function migrateLegacyDiary(text){
-  if(text===null)return {data:{goal:2000,days:{}},adjusted:false};
-  const data=JSON.parse(text);
-  backupCheck(backupObject(data),'The original diary is not a valid MealLog log.');
-  let adjusted=false;
-  function legacyNumber(value){
-    if(typeof value==='string'&&value.trim()!=='')value=Number(value);
-    return backupNumber(value)?value:null;
+function legacyNumber(value){
+  if(typeof value==='string'&&value.trim()!=='')value=Number(value);
+  return backupNumber(value)?value:null;
+}
+function recoverEntry(raw){
+  if(!backupObject(raw)||typeof raw.name!=='string'||!raw.name.trim())return null;
+  const entry={...raw};
+  const quantity=legacyNumber(entry.qty??entry.grams??entry.servings??1);
+  if(!(quantity>0))return null;
+  entry.qty=quantity;
+  for(const key of backupNutrients)entry[key]=legacyNumber(entry[key]);
+  for(const unit of ['grams','servings']){
+    if(entry[unit]===undefined||entry[unit]===null)continue;
+    const value=legacyNumber(entry[unit]);
+    entry[unit]=value>0?value:null;
   }
-  const goal=legacyNumber(data.goal);
-  if(data.goal!==undefined&&goal!==data.goal)adjusted=true;
-  if(goal!==null&&goal<1)adjusted=true;
-  data.goal=goal>=1?goal:2000;
-  if(data.days===null){data.days={};adjusted=true;}
-  if(backupObject(data.days)){
-    for(const meals of Object.values(data.days)){
-      if(!backupObject(meals))continue;
-      for(const entries of Object.values(meals)){
-        if(!Array.isArray(entries))continue;
-        for(const entry of entries){
-          if(!backupObject(entry))continue;
-          for(const key of backupNutrients){
-            const value=legacyNumber(entry[key]);
-            if(value!==entry[key]){entry[key]=value;adjusted=true;}
-          }
-          const qty=legacyNumber(entry.qty??entry.grams??entry.servings??1);
-          if(qty>0&&qty!==entry.qty){entry.qty=qty;adjusted=true;}
-          for(const unit of ['grams','servings']){
-            if(entry[unit]===undefined||entry[unit]===null)continue;
-            const value=legacyNumber(entry[unit]);
-            if(value!==entry[unit]||value===0){entry[unit]=value>0?value:null;adjusted=true;}
-          }
+  return entry;
+}
+function knownMeal(value){
+  const id=typeof value==='string'?value.trim().toLowerCase():'';
+  if(id==='snacks')return 'snack';
+  return validMeals.has(id)?id:null;
+}
+function recoverDiaryData(raw){
+  backupCheck(backupObject(raw),'The original diary is not a valid MealLog log.');
+  const goal=legacyNumber(raw.goal);
+  const review=Array.isArray(raw.recovery)?raw.recovery.slice():[];
+  const data={...raw,goal:goal>=1?goal:2000,days:{}};
+  let adjusted=raw.goal!==undefined&&raw.goal!==data.goal;
+  function hold(date,meal,record){
+    review.push({date,meal,record});
+    adjusted=true;
+  }
+  if(raw.days!=null&&!backupObject(raw.days))hold('','',raw.days);
+  for(const [date,meals] of Object.entries(backupObject(raw.days)?raw.days:{})){
+    if(Array.isArray(meals)){
+      for(const record of meals)hold(date,record?.meal??'',record);
+      adjusted=true;
+      continue;
+    }
+    if(!backupObject(meals)){
+      if(meals!=null)hold(date,'',meals);
+      adjusted=true;
+      continue;
+    }
+    for(const [label,records] of Object.entries(meals)){
+      if(!Array.isArray(records)){
+        if(records!=null)hold(date,label,records);
+        adjusted=true;
+        continue;
+      }
+      for(const record of records){
+        const entry=recoverEntry(record);
+        const meal=knownMeal(label);
+        if(!entry||!meal||!backupDate(date)){
+          hold(date,label,record);
+          continue;
         }
+        if(meal!==label||entry.qty!==record.qty||
+           [...backupNutrients,'grams','servings'].some(key=>entry[key]!==record[key]))adjusted=true;
+        mealEntries(data,date,meal).push(entry);
       }
     }
   }
+  if(review.length)data.recovery=review;
+  else delete data.recovery;
   validateBackup(data);
   return {data,adjusted};
+}
+function migrateLegacyDiary(text){
+  if(text===null)return {data:{goal:2000,days:{}},adjusted:false};
+  return recoverDiaryData(JSON.parse(text));
+}
+let archivedDiary=null;
+function renderRecoveryReview(){
+  const records=Array.isArray(db.recovery)?db.recovery:[];
+  byId('recoveryReview').hidden=!records.length;
+  byId('recoveryCount').textContent=records.length?'('+records.length+')':'';
+  const list=byId('recoveredEntries');
+  list.replaceChildren();
+  records.slice(0,25).forEach((row,index)=>{
+    const container=document.createElement('div'),caption=document.createElement('p');
+    container.className='recovered-row';
+    const entry=recoverEntry(row?.record);
+    caption.textContent=entry?entry.name:'Record requires manual review';
+    container.append(caption);
+    if(entry){
+      const controls=document.createElement('div'),dateLabel=document.createElement('label'),mealLabel=document.createElement('label');
+      const date=document.createElement('input'),meal=document.createElement('select'),save=document.createElement('button');
+      controls.className='recovered-controls';
+      date.type='date';
+      date.value=backupDate(row.date)?row.date:'';
+      dateLabel.append('Diary date',date);
+      meal.replaceChildren(new Option('Choose meal',''),...MEALS.map(item=>new Option(item.name,item.id)));
+      meal.value=knownMeal(row.meal)||'';
+      mealLabel.append('Meal',meal);
+      save.className='text-btn';
+      save.textContent='Add to diary';
+      const revision=diaryRevision;
+      save.onclick=async()=>{
+        if(!backupDate(date.value)||!validMeals.has(meal.value)){
+          toast('Choose a diary date and meal.');
+          return;
+        }
+        const targetDate=date.value,targetMeal=meal.value;
+        if(await updateDiary(next=>{
+          mealEntries(next,targetDate,targetMeal).push(entry);
+          next.recovery.splice(index,1);
+        },revision)){
+          refreshRecoveryNotice();
+          toast('Recovered entry added to the diary.');
+        }
+      };
+      controls.append(dateLabel,mealLabel,save);
+      container.append(controls);
+    }
+    list.append(container);
+  });
+  if(records.length>25){
+    const note=document.createElement('p');
+    note.textContent='Showing the first 25 records. Export to see all records.';
+    list.append(note);
+  }
+}
+byId('exportRecovery').onclick=()=>{
+  downloadBackupFile(JSON.stringify(db.recovery,null,2),'application/json','meallog-review-'+todayKey()+'.json');
+};
+function refreshRecoveryNotice(){
+  if(db.recovery?.length){
+    showStorageRecovery('Diary ready. Open Review recovered entries to check records that need a date, a meal, or manual review.');
+  }else if(archivedDiary!==null){
+    showStorageRecovery('Diary ready. The original copy is available to export.');
+  }else{
+    byId('storageStatus').hidden=true;
+    byId('storageRecovery').hidden=true;
+  }
 }
 async function initializeDiary(){
   const transaction=storageConnection.transaction('diary','readwrite');
   const complete=transactionResult(transaction);
   const store=transaction.objectStore('diary');
-  let record,migrationError,adjusted=false;
+  let record,migrationError;
+  store.get('pre-recovery').onsuccess=event=>{archivedDiary=event.target.result??null;};
   store.get('journal').onsuccess=event=>{
     record=event.target.result;
     try{
-      if(record){validateBackup(record.data);return;}
-      // Read directly here so a storage access error cannot be mistaken for an empty diary.
-      const legacy=migrateLegacyDiary(localStorage.getItem(KEY));
-      adjusted=legacy.adjusted;
+      if(record){
+        try{validateBackup(record.data);return;}
+        catch{
+          const recovered=recoverDiaryData(record.data);
+          archivedDiary=JSON.stringify(record.data);
+          store.put(archivedDiary,'pre-recovery');
+          record={revision:(Number.isSafeInteger(record.revision)?record.revision:0)+1,data:recovered.data};
+          store.put(record,'journal');
+          return;
+        }
+      }
+      // A localStorage access error must not be mistaken for an empty diary.
+      const text=localStorage.getItem(KEY);
+      const legacy=migrateLegacyDiary(text);
+      if(legacy.adjusted){
+        archivedDiary=text;
+        store.put(text,'pre-recovery');
+      }
       record={revision:0,data:legacy.data};
       store.add(record,'journal');
     }catch(error){
@@ -1453,7 +1581,6 @@ async function initializeDiary(){
   catch(error){throw migrationError||error;}
   diaryRevision=record.revision;
   db=record.data;
-  return adjusted;
 }
 function setDiaryReady(ready){
   diaryReady=ready;
@@ -1463,13 +1590,13 @@ function setDiaryReady(ready){
 function showStorageRecovery(message,{retry=false}={}){
   byId('storageStatus').hidden=false;
   byId('storageStatus').textContent=message;
-  const hasOriginal=originalDiary()!==null;
+  const hasOriginal=archivedDiary!==null||originalDiary()!==null;
   byId('legacyExport').hidden=!hasOriginal;
   byId('retryStorage').hidden=!retry;
   byId('storageRecovery').hidden=!hasOriginal&&!retry;
 }
 byId('legacyExport').onclick=()=>{
-  const text=originalDiary();
+  const text=archivedDiary??originalDiary();
   if(text===null)return;
   downloadBackupFile(text,'application/json','meallog-original-'+todayKey()+'.json');
 };
@@ -1681,14 +1808,10 @@ async function startMealLog(){
   setDiaryReady(false);
   const catalog=initializeCatalog();
   try{
-    const adjusted=await initializeDiary();
+    await initializeDiary();
     setDiaryReady(true);
     render();
-    if(adjusted)showStorageRecovery('Diary imported. Older nutrition fields that were missing or invalid are shown as unknown. You can export the original below.');
-    else{
-      byId('storageStatus').hidden=true;
-      byId('storageRecovery').hidden=true;
-    }
+    refreshRecoveryNotice();
   }catch(error){
     const persisted=await requestResult(storageConnection.transaction('diary').objectStore('diary').get('journal')).catch(()=>null);
     if(Number.isSafeInteger(persisted?.revision))diaryRevision=persisted.revision;

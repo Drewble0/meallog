@@ -131,36 +131,111 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 .scan-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px;margin-top:6px}
 #scanMsg{padding:10px 0;font-weight:600}
 #startScan{margin-top:4px}
+
+.diary-header{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,680px);margin:auto;border-bottom:0;padding:max(8px,env(safe-area-inset-top)) 20px 0;position:static}
+.diary-wordmark{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:750;font-size:17px;letter-spacing:-.035em}
+.brand-mark{color:var(--action);font-size:21px}
+.today-jump{font-size:13px}
+.diary{max-width:680px;padding:3px 20px 20px;font-variant-numeric:tabular-nums}
+.calendar{margin-bottom:16px}
+.calendar-head,.calendar-arrows,.energy-top,.energy-totals,.diary-section-head{display:flex;align-items:center;justify-content:space-between}
+.calendar-head h1{font-size:clamp(24px,6.6vw,35px);font-weight:750;letter-spacing:-.04em}
+.calendar-arrows{gap:4px}
+.calendar-arrows button,.week-days button{font:inherit;color:var(--label);border:0;background:transparent;min-height:44px;border-radius:10px}
+.calendar-arrows button{font-size:24px;width:44px;background:var(--fill)}
+.week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
+.week-days button{display:grid;justify-items:center;align-content:center;gap:1px;min-height:50px;padding:3px 0;font-size:11px;font-weight:650}
+.week-days button b{font-size:16px}
+.week-days button[aria-pressed=true]{background:var(--green);color:#fff}
+.week-days button[aria-current=date]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--green)}
+.energy{padding:15px 16px 11px;background:#243e35;color:#fffdf5;border-radius:17px;margin-bottom:22px}
+.energy-top{align-items:flex-start}
+#budgetLabel{font-size:13px;color:#d6e4d9;font-weight:650}
+.budget-number{margin-top:1px;line-height:1.05;white-space:nowrap}
+.budget-number strong{font-size:clamp(35px,10vw,52px);letter-spacing:-.04em}
+.budget-number span{font-size:14px;color:#d6e4d9}
+#editGoal{background:none;border:1px solid #799287;color:#fffdf5;border-radius:9px;padding:0 9px;min-height:44px;font:inherit;font-size:12px;font-weight:650}
+#editGoal:focus-visible{outline-color:#fffdf5}
+.budget-track{height:7px;border-radius:8px;background:#597168;margin-top:11px;overflow:hidden}
+#budgetFill{height:100%;background:#ace0bd;border-radius:inherit}
+.energy[data-over=true] #budgetFill{background:#ffc0a1}
+.energy-totals{gap:6px;margin:7px 0 10px;color:#d6e4d9;font-size:12px}
+.energy-totals b{color:#fffdf5}
+.energy-macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #597168;padding-top:8px;gap:8px}
+.energy-macros div{font-size:11px;color:#d6e4d9}
+.energy-macros b{display:block;color:#fffdf5;font-size:16px;padding-left:11px}
+.macro-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:2px}
+.protein{background:#f3bc81}.carbs{background:#a6dace}.fat{background:#e9b5d6}
+.diary-section-head{margin:0 0 5px;gap:8px}
+.diary-section-head h2{font-size:20px;letter-spacing:-.03em}
+#entryCount{color:var(--secondary);font-size:12px}
+.diary #meals{background:var(--card);border:1px solid var(--sep);border-radius:14px;overflow:hidden}
+.diary .meal{margin:0;background:none;border-radius:0}
+.diary .meal+.meal{border-top:1px solid var(--sep)}
+.diary .meal-head{display:flex;justify-content:flex-start;gap:10px;padding:3px 10px 3px 13px;min-height:58px}
+.diary .meal-head h2{flex:1;font-size:15px}
+.diary .meal-head .kcal{font-size:12px;text-align:right}
+.diary .meal-head .add-btn{margin:0;min-width:44px;padding:0 6px;font-size:13px}
+.diary .meal-head .add-btn::before{content:none}
+.diary .item{margin-inline:12px;padding:0 1px 0 14px}
+.diary-detail{margin-top:12px;border:1px solid var(--sep);background:var(--card);border-radius:12px;padding:0 12px}
+.diary-detail summary{padding:13px 0;min-height:44px;font-weight:700;font-size:14px;cursor:pointer}
+#weekCoverage{float:right;color:var(--secondary);font-size:12px;font-weight:500}
+.week-total,.recent-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid var(--sep);font-size:13px}
+.week-total span:last-child{color:var(--secondary);text-align:right}
+.recent-row{width:100%;background:transparent;color:var(--label);font:inherit;text-align:left;border:0;border-top:1px solid var(--sep);padding:6px 0}
+.recent-row span:last-child{color:var(--action);font-size:13px}
+.diary-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;padding-inline:max(16px,calc((100% - 640px)/2))}
+.diary-bar .fab,.diary-scan{font-size:14px;min-height:48px;padding:8px;border-radius:11px;white-space:normal}
+.diary-scan{background:var(--fill);color:var(--action);border:0;font:inherit;font-size:14px;font-weight:700}
 </style>
 </head>
 <body>
-<div class="header">
-  <div class="title">MealLog</div>
-  <div class="datenav">
-    <button id="prevDay">‹ Prev</button>
-    <span class="d" id="dateLabel"></span>
-    <button id="nextDay">Next ›</button>
-  </div>
-</div>
-<main>
-  <section class="day-summary" aria-label="Daily nutrition"><div class="summary-head"><span>Calories logged</span><button id="editGoal">Edit goal</button></div><div class="ring-card">
-    <div class="ring">
-      <svg width="96" height="96">
-        <circle cx="48" cy="48" r="41" fill="none" stroke="var(--fill)" stroke-width="9"/>
-        <circle id="ringArc" cx="48" cy="48" r="41" fill="none" stroke="var(--green)" stroke-width="9" stroke-linecap="round" stroke-dasharray="257.6" stroke-dashoffset="257.6"/>
-      </svg>
-      <div class="c"><b id="ringKcal">0</b><span id="ringGoal">/ 2000 kcal</span></div>
+<header class="header diary-header">
+  <div class="diary-wordmark"><span class="brand-mark" aria-hidden="true">▤</span> MealLog</div>
+  <button class="text-btn today-jump" id="jumpToday" hidden>Back to today</button>
+</header>
+<main class="diary">
+  <section class="calendar" aria-label="Diary dates">
+    <div class="calendar-head">
+      <h1 id="dateLabel"></h1>
+      <div class="calendar-arrows">
+        <button id="prevDay" aria-label="Previous day">‹</button>
+        <button id="nextDay" aria-label="Next day">›</button>
+      </div>
     </div>
-    <div class="macros">
-      <div class="macro"><span class="pill" style="background:rgba(217,130,43,.16);color:#a8631c">Protein</span><b id="mProtein">0g</b></div>
-      <div class="macro"><span class="pill" style="background:rgba(63,143,133,.16);color:#2c6f66">Carbs</span><b id="mCarbs">0g</b></div>
-      <div class="macro"><span class="pill" style="background:rgba(162,102,140,.16);color:#7d4a6b">Fat</span><b id="mFat">0g</b></div>
-    </div>
-  </div>
+    <div id="weekDays" class="week-days"></div>
   </section>
+  <section class="energy" aria-label="Daily calorie budget">
+    <div class="energy-top">
+      <div><div id="budgetLabel">Calories left</div><div class="budget-number"><strong id="remainingCalories">0</strong> <span>kcal</span></div></div>
+      <button id="editGoal">Edit goal</button>
+    </div>
+    <div class="budget-track" aria-hidden="true"><div id="budgetFill"></div></div>
+    <div class="energy-totals">
+      <span><b id="ringKcal">0</b> logged</span><span id="ringGoal">2,000 kcal goal</span>
+    </div>
+    <div class="energy-macros" aria-label="Macros logged">
+      <div><span class="macro-dot protein"></span>Protein <b id="mProtein">0 g</b></div>
+      <div><span class="macro-dot carbs"></span>Carbs <b id="mCarbs">0 g</b></div>
+      <div><span class="macro-dot fat"></span>Fat <b id="mFat">0 g</b></div>
+    </div>
+  </section>
+  <div class="diary-section-head"><h2>Food diary</h2><span id="entryCount"></span></div>
   <div id="meals"></div>
+  <details class="diary-detail" id="recentSection" hidden>
+    <summary>Recent foods</summary>
+    <div id="recentFoods"></div>
+  </details>
+  <details class="diary-detail" id="weekProgress">
+    <summary>Weekly calories <span id="weekCoverage"></span></summary>
+    <div id="weekTotals"></div>
+  </details>
 </main>
-<div class="bottom-bar"><button class="fab" id="fabAdd">＋ Add Food</button></div>
+<div class="bottom-bar diary-bar">
+  <button class="fab" id="fabAdd">＋ Add food</button>
+  <button class="diary-scan" id="homeScan">Scan barcode</button>
+</div>
 
 <div class="overlay" id="overlay"></div>
 
@@ -308,9 +383,7 @@ function parseLabelNumbers(txt){
 }
 
 function render(){
-  const d=new Date(curDate+'T12:00:00');
-  document.getElementById('dateLabel').textContent = curDate===todayKey() ? 'Today'
-    : d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  renderCalendar();
   const dd=day(); let tk=0,pro=0,carb=0,fat=0;
   const incomplete=new Set();
   const box=document.getElementById('meals'); box.innerHTML='';
@@ -319,36 +392,126 @@ function render(){
     let mk=0; items.forEach(it=>{for(const key of ['kcal','pro','carb','fat'])if(it[key]==null)incomplete.add(key);mk+=it.kcal*it.qty;pro+=it.pro*it.qty;carb+=it.carb*it.qty;fat+=it.fat*it.qty;});
     tk+=mk;
     const el=document.createElement('div');el.className='meal';
-    el.innerHTML=`<div class="meal-head"><h2><span class="dot" style="background:${m.color}"></span>${m.name}</h2><span class="kcal">${items.some(it=>it.kcal==null)?'Known: ':''}${Math.round(mk)} kcal</span></div>`
+    el.innerHTML=`<div class="meal-head"><h2><span class="dot" style="background:${m.color}"></span>${m.name}</h2><span class="kcal">${items.some(it=>it.kcal==null)?'Known: ':''}${Math.round(mk)} kcal</span><button class="add-btn" data-m="${m.id}" aria-label="Add food to ${m.name}">＋ Add</button></div>`
       +(items.length?items.map((it,i)=>`<div class="item"><div class="name">${esc(it.name)}${it.grams?` <span class="sub">${it.grams} g</span>`:it.servings?` <span class="sub">${it.servings} serving${it.servings===1?'':'s'}</span>`:''}</div><div class="right"><span class="kcal">${it.kcal==null?'Unknown kcal':Math.round(it.kcal*it.qty)}</span><button class="item-action" aria-label="Edit ${esc(it.name)}" data-m="${m.id}" data-i="${i}">Edit</button></div></div>`).join('')
-      :`<div class="empty">Nothing logged</div>`)
-      +`<button class="add-btn" data-m="${m.id}" aria-label="Add food to ${m.name}">＋ Add</button>`;
+      :'');
     box.appendChild(el);
   });
   box.querySelectorAll('.add-btn').forEach(b=>b.onclick=()=>openSheet(b.dataset.m));
   box.querySelectorAll('.item-action').forEach(b=>b.onclick=()=>openEdit(b));
-  const pct=Math.min(tk/db.goal,1), C=257.6;
-  const arc=document.getElementById('ringArc');
-  arc.setAttribute('stroke-dashoffset',C*(1-pct));
-  arc.setAttribute('stroke', tk>db.goal?'var(--red)':'var(--green)');
-  document.getElementById('ringKcal').textContent=(incomplete.has('kcal')?'≥':'')+Math.round(tk);
-  document.getElementById('ringGoal').textContent='/ '+db.goal+' kcal';
+  renderBudget(tk,incomplete.has('kcal'));
+  const count=MEALS.reduce((sum,meal)=>sum+(dd[meal.id]?.length||0),0);
+  byId('entryCount').textContent=count?count+' '+(count===1?'item':'items'):'';
+  renderWeekTotals();
+  renderRecentFoods();
   document.getElementById('mProtein').textContent=(incomplete.has('pro')?'≥':'')+Math.round(pro)+'g';
   document.getElementById('mCarbs').textContent=(incomplete.has('carb')?'≥':'')+Math.round(carb)+'g';
   document.getElementById('mFat').textContent=(incomplete.has('fat')?'≥':'')+Math.round(fat)+'g';
 }
 
-// ---- date nav
-document.getElementById('prevDay').onclick=()=>{shift(-1)};
-document.getElementById('nextDay').onclick=()=>{shift(1)};
-function shift(n){const d=new Date(curDate+'T12:00:00');d.setDate(d.getDate()+n);curDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');render();}
+// ---- Diary dates, budget and history
+const numbers=new Intl.NumberFormat(undefined,{maximumFractionDigits:0});
+const shortDay=new Intl.DateTimeFormat(undefined,{weekday:'short'});
+const fullDay=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'});
+const dayTitle=new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric'});
+function dateOffset(key,offset){
+  const date=new Date(key+'T12:00:00');
+  date.setDate(date.getDate()+offset);
+  return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+}
+function diaryWeek(){
+  const day=new Date(curDate+'T12:00:00').getDay();
+  return Array.from({length:7},(_,index)=>dateOffset(curDate,index-((day+6)%7)));
+}
+function selectDate(key,{focusDay=false}={}){
+  curDate=key;
+  render();
+  document.querySelector('main').scrollTop=0;
+  if(focusDay)byId('weekDays').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+}
+byId('prevDay').onclick=()=>selectDate(dateOffset(curDate,-1));
+byId('nextDay').onclick=()=>selectDate(dateOffset(curDate,1));
+byId('jumpToday').onclick=()=>selectDate(todayKey(),{focusDay:true});
+function renderCalendar(){
+  const today=todayKey();
+  byId('dateLabel').textContent=curDate===today?'Today':dayTitle.format(new Date(curDate+'T12:00:00'));
+  byId('jumpToday').hidden=curDate===today;
+  byId('weekDays').replaceChildren(...diaryWeek().map(key=>{
+    const date=new Date(key+'T12:00:00'),button=document.createElement('button');
+    const label=document.createElement('span'),number=document.createElement('b');
+    label.textContent=shortDay.format(date);
+    number.textContent=date.getDate();
+    button.append(label,number);
+    button.setAttribute('aria-label',fullDay.format(date));
+    button.setAttribute('aria-pressed',String(key===curDate));
+    if(key===today)button.setAttribute('aria-current','date');
+    button.onclick=()=>selectDate(key,{focusDay:true});
+    return button;
+  }));
+}
+function renderBudget(total,incomplete){
+  const difference=db.goal-total, over=Math.round(total)>Math.round(db.goal);
+  byId('budgetLabel').textContent=over?'Over calorie goal':incomplete?'Up to this much left':'Calories left';
+  byId('remainingCalories').textContent=numbers.format(Math.abs(difference));
+  byId('ringKcal').textContent=(incomplete?'≥':'')+Math.round(total);
+  byId('ringGoal').textContent=numbers.format(db.goal)+' kcal goal';
+  byId('budgetFill').style.width=Math.min(100,Math.max(0,total/db.goal*100))+'%';
+  document.querySelector('.energy').dataset.over=over;
+}
+function entriesFor(key){
+  return MEALS.flatMap(meal=>db.days?.[key]?.[meal.id]||[]);
+}
+function renderWeekTotals(){
+  let logged=0;
+  const rows=diaryWeek().map(key=>{
+    const entries=entriesFor(key);
+    const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('span');
+    row.className='week-total';
+    label.textContent=fullDay.format(new Date(key+'T12:00:00'));
+    if(entries.length){
+      logged++;
+      const total=entries.reduce((sum,entry)=>sum+(entry.kcal??0)*entry.qty,0);
+      value.textContent=(entries.some(entry=>entry.kcal==null)?'At least ':'')+numbers.format(total)+' kcal';
+    }else value.textContent='No entries';
+    row.append(label,value);
+    return row;
+  });
+  byId('weekCoverage').textContent=logged+' of 7 days logged';
+  byId('weekTotals').replaceChildren(...rows);
+}
+function renderRecentFoods(){
+  const unique=new Map();
+  for(const date of Object.keys(db.days||{}).sort().reverse()){
+    for(const entry of entriesFor(date).reverse()){
+      const key=entry.name.trim().toLowerCase();
+      if(!unique.has(key))unique.set(key,entry);
+      if(unique.size===3)break;
+    }
+    if(unique.size===3)break;
+  }
+  byId('recentSection').hidden=!unique.size;
+  byId('recentFoods').replaceChildren(...Array.from(unique.values(),entry=>{
+    const button=document.createElement('button'),name=document.createElement('span'),action=document.createElement('span');
+    button.className='recent-row';
+    name.textContent=entry.name;
+    action.textContent='Log again';
+    button.setAttribute('aria-label','Log '+entry.name+' again');
+    button.append(name,action);
+    button.onclick=()=>{
+      openSheet(null,'recent');
+      finishDraft({...entry},false);
+    };
+    return button;
+  }));
+}
 
 // ---- sheet & modes
 const sheet=byId('sheet'), overlay=byId('overlay');
 const modeButtons=[...document.querySelectorAll('#modeSeg button')];
 const background=[document.querySelector('.header'),document.querySelector('main'),document.querySelector('.bottom-bar')];
 let opener, currentPanel, sourcePanel, mealBack, sheetSession=0;
-byId('fabAdd').onclick=()=>openSheet(null);
+byId('fabAdd').onclick=()=>openSheet(null,'search');
+byId('homeScan').onclick=()=>openSheet(null,'scan');
 function openDialog(title){
   opener=document.activeElement;
   byId('sheetTitle').textContent=title;
@@ -357,13 +520,13 @@ function openDialog(title){
   overlay.classList.add('show');
   background.forEach(element=>element.inert=true);
 }
-function openSheet(meal){
+function openSheet(meal,mode='scan'){
   curMeal=meal;
   pending=null;
   sourcePanel=null;
   resetManual();
   openDialog(meal?'Add to '+MEALS.find(item=>item.id===meal).name:'Add Food');
-  showPanel('scan');
+  if(mode!=='recent')showPanel(mode);
 }
 function closeSheet(){
   sheetSession++;
@@ -774,7 +937,7 @@ byId('portionSave').onclick=()=>{
   for(const key of Object.keys(labelFields))entry[key]=pending[key]===null?null:pending[key]/100;
   finishDraft(entry);
 };
-function finishDraft(entry){
+function finishDraft(entry,canGoBack=true){
   if(curMeal){commitEntry(curMeal,entry);return;}
   mealBack=currentPanel;
   stopLabelCam();
@@ -790,6 +953,7 @@ function finishDraft(entry){
     picker.append(button);
   }
   showPanel('meal');
+  if(!canGoBack)byId('sheetBack').hidden=true;
 }
 function commitEntry(mealId,entry){
   if(!sheet.classList.contains('show'))return;

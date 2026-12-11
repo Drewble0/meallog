@@ -188,6 +188,13 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
 .diary-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;padding-inline:max(16px,calc((100% - 640px)/2))}
 .diary-bar .fab,.diary-scan{font-size:14px;min-height:48px;padding:8px;border-radius:11px;white-space:normal}
 .diary-scan{background:var(--fill);color:var(--action);border:0;font:inherit;font-size:14px;font-weight:700}
+
+.backup-panel{padding:0 0 12px;font-size:13px;color:var(--secondary)}
+.backup-panel p{margin:4px 0 8px}
+.backup-actions{display:flex;flex-wrap:wrap;gap:4px}
+.backup-actions .text-btn{font-size:13px}
+.backup-panel .big-btn{margin-top:6px}
+.backup-review{padding:10px;border:1px solid var(--sep);border-radius:10px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -230,6 +237,25 @@ main{width:100%;overflow-y:auto;padding-bottom:12px}
   <details class="diary-detail" id="weekProgress">
     <summary>Weekly calories <span id="weekCoverage"></span></summary>
     <div id="weekTotals"></div>
+  </details>
+  <details class="diary-detail" id="backupSection">
+    <summary>Backups</summary>
+    <div class="backup-panel">
+      <p>Use JSON to back up your diary and calorie goal. CSV also opens in a spreadsheet.</p>
+      <div class="backup-actions">
+        <button class="text-btn" id="backupJson">Export JSON</button>
+        <button class="text-btn" id="backupCsv">Export CSV</button>
+        <button class="text-btn" id="backupChoose">Import file</button>
+      </div>
+      <input id="backupFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+      <p id="backupStatus" role="status"></p>
+      <div class="backup-review" id="backupReview" hidden>
+        <p id="backupPreview"></p>
+        <p>This replaces the diary and calorie goal on this device. Export a backup first if you want to keep your current log.</p>
+        <button class="big-btn" id="backupRestore">Replace with backup</button>
+        <button class="text-btn" id="backupCancel">Cancel import</button>
+      </div>
+    </div>
   </details>
 </main>
 <div class="bottom-bar diary-bar">
@@ -1052,6 +1078,191 @@ byId('editGoal').onclick=()=>{
   render();
 };
 
+
+// ---- Portable backups
+const backupFormat='meallog-backup';
+const backupVersion=1;
+const backupNutrients=['kcal','pro','carb','fat'];
+const backupColumns=['record','version','date','meal','name','kcal','protein_g','carbs_g','fat_g','quantity','grams','servings','calorie_goal'];
+const validMeals=new Set(MEALS.map(meal=>meal.id));
+let stagedBackup=null, backupRead=0;
+function backupCheck(condition,message='The file contains invalid diary data.'){
+  if(!condition)throw new Error(message);
+}
+function backupObject(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
+function backupNumber(value){return typeof value==='number'&&Number.isFinite(value)&&value>=0;}
+function backupDate(date){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+  const parsed=new Date(date+'T12:00:00Z');
+  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date;
+}
+function validateBackup(payload){
+  backupCheck(backupObject(payload));
+  backupCheck(backupNumber(payload.goal)&&payload.goal>=1,'The calorie goal is missing or invalid.');
+  backupCheck(payload.days===undefined||backupObject(payload.days));
+  let count=0, loggedDays=0;
+  for(const [date,meals] of Object.entries(payload.days||{})){
+    backupCheck(backupDate(date)&&backupObject(meals));
+    let dayCount=0;
+    for(const [meal,entries] of Object.entries(meals)){
+      backupCheck(validMeals.has(meal)&&Array.isArray(entries));
+      for(const entry of entries){
+        backupCheck(backupObject(entry)&&typeof entry.name==='string'&&!!entry.name.trim());
+        backupCheck(backupNumber(entry.qty)&&entry.qty>0);
+        for(const key of backupNutrients)backupCheck(entry[key]===null||backupNumber(entry[key]));
+        for(const key of ['grams','servings']){
+          backupCheck(entry[key]===undefined||entry[key]===null||(backupNumber(entry[key])&&entry[key]>0));
+        }
+        dayCount++;
+      }
+    }
+    if(dayCount)loggedDays++;
+    count+=dayCount;
+  }
+  return {payload,count,loggedDays};
+}
+function readBackupJson(text){
+  let data;
+  try{data=JSON.parse(text);}
+  catch{throw new Error('This file is not valid JSON.');}
+  if(backupObject(data)&&Object.hasOwn(data,'format')){
+    backupCheck(data.format===backupFormat&&data.version===backupVersion,'This MealLog backup version is unsupported.');
+    return validateBackup(data.data);
+  }
+  return validateBackup(data);
+}
+// Prefix spreadsheet formulas and literal apostrophes so the names round-trip safely.
+function csvSafeName(name){return /^(?:'|\s*[=+@-]|[\t\r\n])/.test(name)?"'"+name:name;}
+function csvCell(value){return '"'+String(value??'').replaceAll('"','""')+'"';}
+function exportBackupCsv(){
+  const rows=[backupColumns,['goal',backupVersion,'','','','','','','','','','',db.goal]];
+  for(const date of Object.keys(db.days||{}).sort()){
+    for(const {id} of MEALS){
+      for(const entry of db.days[date][id]||[]){
+        rows.push(['food',backupVersion,date,id,csvSafeName(entry.name),...backupNutrients.map(key=>entry[key]),
+          entry.qty,entry.grams,entry.servings,'']);
+      }
+    }
+  }
+  return rows.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+function parseBackupCsv(text){
+  const rows=[];
+  let row=[],field='',quote=false,closed=false;
+  function endField(){row.push(field);field='';closed=false;}
+  function endRow(){endField();if(row.some(value=>value!==''))rows.push(row);row=[];}
+  for(let i=0;i<text.length;i++){
+    const char=text[i];
+    if(quote){
+      if(char==='"'){
+        if(text[i+1]==='"'){field+='"';i++;}
+        else{quote=false;closed=true;}
+      }else field+=char;
+      continue;
+    }
+    if(char===',')endField();
+    else if(char==='\r'||char==='\n'){
+      if(char==='\r'&&text[i+1]==='\n')i++;
+      endRow();
+    }else{
+      backupCheck(!closed,'This CSV has an invalid quoted field.');
+      if(char==='"'){
+        backupCheck(!field,'This CSV has an invalid quoted field.');
+        quote=true;
+      }else field+=char;
+    }
+  }
+  backupCheck(!quote,'This CSV ends inside a quoted field.');
+  endRow();
+  return rows;
+}
+function csvNumber(value){
+  if(value==='')return null;
+  backupCheck(/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value),'This CSV contains an invalid number.');
+  return Number(value);
+}
+function readBackupCsv(text){
+  const [columns,...rows]=parseBackupCsv(text);
+  backupCheck(columns?.length===backupColumns.length&&columns.every((value,index)=>value===backupColumns[index]),
+    'Choose a CSV exported by MealLog.');
+  const days={};
+  let goal=null;
+  for(const row of rows){
+    backupCheck(row.length===backupColumns.length&&row[1]===String(backupVersion),'This CSV has an unsupported row or version.');
+    const [record,,date,meal,name,kcal,pro,carb,fat,qty,grams,servings,calorieGoal]=row;
+    if(record==='goal'){
+      backupCheck(goal===null&&row.slice(2,12).every(value=>value==='')&&calorieGoal!=='','The CSV calorie goal row is invalid.');
+      goal=csvNumber(calorieGoal);
+      continue;
+    }
+    backupCheck(record==='food'&&backupDate(date)&&validMeals.has(meal)&&calorieGoal==='');
+    const entry={name:name.startsWith("'")?name.slice(1):name,kcal:csvNumber(kcal),pro:csvNumber(pro),
+      carb:csvNumber(carb),fat:csvNumber(fat),qty:csvNumber(qty)};
+    if(grams!=='')entry.grams=csvNumber(grams);
+    if(servings!=='')entry.servings=csvNumber(servings);
+    ((days[date]??={})[meal]??=[]).push(entry);
+  }
+  return validateBackup({goal,days});
+}
+function downloadBackup(extension){
+  const json=extension==='json';
+  const content=json?JSON.stringify({
+    format:backupFormat,version:backupVersion,exportedAt:new Date().toISOString(),data:db
+  },null,2):exportBackupCsv();
+  const url=URL.createObjectURL(new Blob([content],{type:json?'application/json':'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='meallog-'+todayKey()+'.'+extension;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  byId('backupStatus').textContent=extension.toUpperCase()+' backup prepared.';
+}
+function clearBackupPreview(){
+  backupRead++;
+  stagedBackup=null;
+  byId('backupReview').hidden=true;
+  byId('backupStatus').textContent='';
+}
+byId('backupJson').onclick=()=>downloadBackup('json');
+byId('backupCsv').onclick=()=>downloadBackup('csv');
+byId('backupChoose').onclick=()=>byId('backupFile').click();
+byId('backupCancel').onclick=()=>{clearBackupPreview();byId('backupChoose').focus();};
+byId('backupFile').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  clearBackupPreview();
+  const request=backupRead;
+  byId('backupStatus').textContent='Checking backup…';
+  try{
+    backupCheck(file.size<=10*1024*1024,'Choose a backup smaller than 10 MB.');
+    const text=(await file.text()).replace(/^\uFEFF/,'');
+    if(request!==backupRead)return;
+    const backup=/\.csv$/i.test(file.name)||file.type==='text/csv'?readBackupCsv(text):readBackupJson(text);
+    stagedBackup=backup;
+    const items=backup.count===1?'entry':'entries';
+    const days=backup.loggedDays===1?'day':'days';
+    byId('backupPreview').textContent=backup.count+' '+items+' across '+backup.loggedDays+' '+days+
+      ' · '+numbers.format(backup.payload.goal)+' kcal daily goal';
+    byId('backupStatus').textContent='Backup ready to review.';
+    byId('backupReview').hidden=false;
+  }catch(error){
+    if(request===backupRead)byId('backupStatus').textContent=error.message;
+  }
+};
+byId('backupRestore').onclick=()=>{
+  if(!stagedBackup)return;
+  const next=stagedBackup.payload;
+  try{localStorage.setItem(KEY,JSON.stringify(next));}
+  catch{byId('backupStatus').textContent='Could not restore the backup. Your current diary is still in place.';return;}
+  db=next;
+  clearBackupPreview();
+  render();
+  byId('backupStatus').textContent='Backup restored.';
+  byId('backupChoose').focus();
+};
 
 render();
 </script>
